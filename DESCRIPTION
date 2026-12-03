@@ -1,0 +1,53 @@
+Package: bharatverse
+Title: Find, Compare and Combine Indian Household Surveys
+Version: 0.1.0
+Authors@R:
+    person("Saket", "Choudhary", , "saketc@iitb.ac.in", role = c("aut", "cre"),
+           comment = c(ORCID = "0000-0001-5202-7633"))
+Description: One entry point to unit-level data from Indian household
+    surveys: the National Family Health Surveys 1 to 5, the Longitudinal
+    Ageing Study in India, the National Sample Survey consumption
+    expenditure surveys, the 2025 education survey, the 2025-26 National
+    Household Travel Survey and the Time Use Surveys, with population,
+    weather and air quality for context. Lists what each survey measures, searches
+    indicators and variables across surveys, documents which indicators are
+    comparable between surveys and rounds, and computes harmonised estimates
+    from local microdata through each survey's own package.
+License: MIT + file LICENSE
+URL: https://github.com/saketlab/bharatverse
+BugReports: https://github.com/saketlab/bharatverse/issues
+Depends:
+    R (>= 4.1.0)
+Imports:
+    cli,
+    DBI,
+    dplyr,
+    rlang,
+    stats,
+    tibble,
+    tools,
+    utils
+Suggests:
+    censusindia,
+    consumptionsurveyindia,
+    educationsurveyindia,
+    ggplot2,
+    householdtravelsurveyindia,
+    timeusesurveyindia,
+    lasi,
+    nfhs1,
+    nfhs2,
+    nfhs3,
+    nfhs4,
+    nfhs5,
+    sf,
+    testthat (>= 3.0.0),
+    varunayan,
+    vayuayan,
+    withr
+Additional_repositories: https://saketlab.r-universe.dev
+Config/testthat/edition: 3
+Encoding: UTF-8
+Language: en-GB
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.1.1
