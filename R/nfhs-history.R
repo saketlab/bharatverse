@@ -9,13 +9,17 @@
   tibble::as_tibble(utils::modifyList(row, list(...)))
 }
 
-
 #' Trace how an indicator changed across NFHS-1 to NFHS-5
 #'
 #' With `indicator = NULL`, returns which installed rounds field each fact
 #' sheet indicator and demographic rate. With an indicator name, returns its
 #' variables and definition in each round. With `cons`, also computes the
 #' estimate of each round, `change_from_prev` and `change_from_first`.
+#'
+#' `nfhs_history()` covers per-round fact sheet indicators and demographic
+#' rates. For harmonised indicators from [harmonised_indicators()] (shown with
+#' `source == "harmonised"` in [find_indicator()]), use [crosswalk()] for
+#' definitions and [compare_indicator()] for estimates.
 #'
 #' @param indicator Fact sheet indicator name (such as `"stunting"`) or rate
 #'   name (`"tfr"`, `"adolescent_fertility"`, `"nnmr"`, `"pnnmr"`, `"imr"`,
@@ -27,6 +31,7 @@
 #'   `cons` for fact sheet indicators.
 #' @param rounds Rounds to include. Default `1:5`.
 #' @return A tibble. With an indicator, it has class `"nfhs_history"`.
+#' @seealso [compare_indicator()] and [crosswalk()] for harmonised indicators.
 #' @export
 #' @examples
 #' \dontrun{
@@ -58,12 +63,37 @@ nfhs_history <- function(indicator = NULL, cons = NULL,
   key <- if (is_rate) tolower(indicator) else indicator
   known <- c(unlist(lapply(catalogs, `[[`, "name"), use.names = FALSE), .BV_NFHS_RATES$name)
   if (!key %in% known) {
+    if (key %in% .bv_estimable()) {
+      hr <- .bv_harmonised_nfhs_rounds(key)
+      rounds_hint <- if (length(hr)) {
+        sprintf("Available as a harmonised indicator in %s.", paste(.bv_fmt_round_labels(hr), collapse = ", "))
+      } else {
+        "Available as a harmonised indicator in non-NFHS surveys (see {.fn crosswalk})."
+      }
+      call_str <- .bv_compare_indicator_call(key, surveys = if (length(hr)) "nfhs" else NULL)
+      fs_alias <- unname(.bv_hc_fs_aliases()[key])
+      alias_hint <- if (fs_alias %in% known) {
+        c("i" = sprintf('For the NFHS fact sheet indicator, try {.code nfhs_history("%s")}.', fs_alias))
+      }
+      cli::cli_abort(c(
+        "x" = "{.val {indicator}} is a harmonised indicator, not an NFHS fact sheet indicator.",
+        "i" = "{.fn nfhs_history} tracks per-round fact sheet indicators and demographic rates.",
+        "i" = rounds_hint,
+        "i" = "Use {.code {call_str}} to estimate it, or {.code crosswalk(\"{key}\")} to see how each survey defines it.",
+        alias_hint
+      ))
+    }
+    suggest <- if (length(known)) {
+      c("i" = "Did you mean {.val {known[which.min(utils::adist(key, known))]}}?")
+    }
     cli::cli_abort(c(
       "x" = "Unknown indicator {.val {indicator}}.",
-      "i" = "Did you mean {.val {known[which.min(utils::adist(key, known))]}}?"
+      suggest,
+      "i" = "See {.fn nfhs_history} for fact sheet indicators or {.fn harmonised_indicators} for {.fn compare_indicator}."
     ))
   }
   rr <- .BV_NFHS_RATES[.BV_NFHS_RATES$name == key, , drop = FALSE]
+  harm_rounds <- if (!is_rate) .bv_harmonised_nfhs_rounds(key) else character()
 
   out <- dplyr::bind_rows(lapply(rounds, function(k) {
     pkg <- paste0("nfhs", k)
@@ -79,7 +109,12 @@ nfhs_history <- function(indicator = NULL, cons = NULL,
     }
     hit <- catalogs[[pkg]][catalogs[[pkg]]$name == key, , drop = FALSE]
     if (!nrow(hit)) {
-      return(.bv_evolution_row(k, key, note = "Not fielded or not defined in this round."))
+      note <- if (pkg %in% harm_rounds) {
+        "Not in this round's fact sheet; available as a harmonised indicator via compare_indicator()."
+      } else {
+        "Not fielded or not defined in this round."
+      }
+      return(.bv_evolution_row(k, key, note = note))
     }
     ex <- .bv_nfhs_fn(pkg, "explain")(key)
     def <- get(paste0(".", pkg, "_fs_defs"), envir = asNamespace(pkg))()[[as.character(hit$indicator[1])]]
@@ -94,10 +129,21 @@ nfhs_history <- function(indicator = NULL, cons = NULL,
   }))
 
   avail <- which(out$available %in% TRUE)
+  missing_harm <- out$pkg[out$installed %in% TRUE & !(out$available %in% TRUE) & out$pkg %in% harm_rounds]
+  if (length(missing_harm)) {
+    missing_lbl <- .bv_fmt_round_labels(missing_harm)
+    harm_lbl <- .bv_fmt_round_labels(harm_rounds)
+    call_str <- .bv_compare_indicator_call(key, surveys = "nfhs")
+    cli::cli_warn(c(
+      "!" = "{.val {key}} is not a fact sheet indicator in {.val {missing_lbl}}, but is available as a harmonised indicator across {.val {harm_lbl}}.",
+      "i" = "Use {.code {call_str}} to estimate it across all available rounds."
+    ))
+  }
   attrs <- list(
     indicator = key,
     topic = if (length(avail)) out$topic[max(avail)] else NA_character_,
-    label = if (length(avail)) out$label[max(avail)] else NA_character_
+    label = if (length(avail)) out$label[max(avail)] else NA_character_,
+    harmonised_rounds = if (length(missing_harm)) harm_rounds else character()
   )
   if (!is.null(cons)) {
     out <- .bv_evolution_estimates(out, cons, key, rr, level, era, residence)
@@ -126,18 +172,18 @@ nfhs_history <- function(indicator = NULL, cons = NULL,
 
 .bv_evolution_estimates <- function(out, cons, key, rr, level, era, residence) {
   .bv_check_cons(cons)
-  names(cons) <- vapply(cons, .bv_nfhs_pkg, character(1))
+  names(cons) <- .bv_cons_pkgs(cons)
   est <- list()
   for (i in which(out$available %in% TRUE & out$pkg %in% names(cons))) {
     con <- cons[[out$pkg[i]]]
     if (nrow(rr)) {
-      raw <- .bv_nfhs_fetch(con, rr$rate_type, level, era)
+      raw <- .bv_nfhs_fetch(con, rr$rate_type, level, era, pkg = out$pkg[i])
       raw <- raw[raw[[if (rr$rate_type == "fertility") "age_group" else "measure"]] == rr$rate_key, , drop = FALSE]
       raw$residence <- "total"
       raw$value <- raw$rate
       raw$n <- NA_integer_
     } else {
-      raw <- .bv_nfhs_fetch(con, "factsheet", level, era, indicators = key)
+      raw <- .bv_nfhs_fetch(con, "factsheet", level, era, indicators = key, pkg = out$pkg[i])
       if (residence != "all") raw <- raw[raw$residence == residence, , drop = FALSE]
     }
     if (!nrow(raw)) next
@@ -147,6 +193,16 @@ nfhs_history <- function(indicator = NULL, cons = NULL,
     )
   }
   if (!length(est)) {
+    hr <- .bv_harmonised_nfhs_rounds(key)
+    if (length(hr)) {
+      hr_lbl <- .bv_fmt_round_labels(hr)
+      call_str <- .bv_compare_indicator_call(key, surveys = "nfhs")
+      cli::cli_abort(c(
+        "x" = "No fact sheet estimates for {.val {key}} from the given connections.",
+        "i" = "{.val {key}} is available as a harmonised indicator across {.val {hr_lbl}}.",
+        "i" = "Use {.code {call_str}} instead."
+      ))
+    }
     cli::cli_abort("No estimates for {.val {key}} from the given connections.")
   }
   est <- dplyr::bind_rows(est)
@@ -173,14 +229,12 @@ nfhs_history <- function(indicator = NULL, cons = NULL,
   tibble::as_tibble(merged[intersect(cols, names(merged))])
 }
 
-# difference to the previous non-missing value
 .bv_diff_prev <- function(v) {
   out <- rep(NA_real_, length(v))
   idx <- which(!is.na(v))
   if (length(idx) >= 2L) out[idx[-1L]] <- diff(v[idx])
   out
 }
-
 
 #' @export
 print.nfhs_history <- function(x, ...) {
@@ -200,14 +254,21 @@ print.nfhs_history <- function(x, ...) {
     }
   }
   if (nrow(x) > 15L) cat(sprintf("  ... %d more rows\n", nrow(x) - 15L))
+  hr <- attr(x, "harmonised_rounds")
+  if (length(hr)) {
+    cat(sprintf(
+      "  Tip: %s is a harmonised indicator across %s; use %s.\n",
+      attr(x, "indicator"),
+      paste(.bv_fmt_round_labels(hr), collapse = ", "),
+      .bv_compare_indicator_call(attr(x, "indicator"), surveys = "nfhs")
+    ))
+  }
   invisible(x)
 }
-
 
 `%|NA|%` <- function(x, y) ifelse(is.na(x), y, x)
 
 `%||%` <- function(x, y) if (is.null(x)) y else x
-
 
 #' Plot an indicator across NFHS rounds
 #'

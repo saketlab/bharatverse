@@ -115,7 +115,6 @@ compare_indicator <- function(indicator, surveys = NULL, by = c("national", "res
     ))
   }
   xwalk <- xwalk[match(indicator, xwalk$indicator), , drop = FALSE]
-  # surveys the backends can compute, from the same table they read
   covered <- unique(c(
     unlist(lapply(stats::na.omit(xwalk$nfhs_rounds), .bv_split)),
     if (any(!is.na(xwalk$lasi_indicator))) "lasi",

@@ -63,7 +63,7 @@ find_variable <- function(pattern, surveys = NULL) {
   list(data = df, audit = .bv_audit_row(survey, status, nrow(df)))
 }
 
-# member label search; column names when built without the labels database
+# falls back to column names when built without the labels database
 .bv_search_con <- function(con, spec, pattern) {
   res <- NULL
   if (!is.na(spec$find)) {
@@ -89,7 +89,6 @@ find_variable <- function(pattern, surveys = NULL) {
   )
 }
 
-# first of cols present in df, else NA
 .bv_col <- function(df, cols) {
   hit <- intersect(cols, names(df))
   if (length(hit)) df[[hit[1]]] else rep(NA_character_, nrow(df))

@@ -4,3 +4,13 @@
 ^\.claude$
 ^\.github$
 ^README\.Rmd$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$
+^vignettes/.*\.Rmd\.orig$
+^vignettes/prebuild\.R$
+^vignettes/.*_cache$
+^deploy\.sh$
+^analyses$
+^data-raw$
+^Rplots\.pdf$

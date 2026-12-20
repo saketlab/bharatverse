@@ -1,20 +1,16 @@
 Package: bharatverse
-Title: Find, Compare and Combine Indian Household Surveys
+Title: Compare Indicators Across Indian Household Surveys
 Version: 0.1.0
 Authors@R:
     person("Saket", "Choudhary", , "saketc@iitb.ac.in", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0001-5202-7633"))
-Description: One entry point to unit-level data from Indian household
-    surveys: the National Family Health Surveys 1 to 5, the Longitudinal
-    Ageing Study in India, the National Sample Survey consumption
-    expenditure surveys, the 2025 education survey, the 2025-26 National
-    Household Travel Survey and the Time Use Surveys, with population,
-    weather and air quality for context. Lists what each survey measures, searches
-    indicators and variables across surveys, documents which indicators are
-    comparable between surveys and rounds, and computes harmonised estimates
-    from local microdata through each survey's own package.
+Description: Compares indicators across Indian household surveys, using
+    unit-level data on your computer. Covers the National Family Health
+    Surveys 1 to 5, the Longitudinal Ageing Study in India, and national
+    surveys of consumption, education, travel and time use. Joins estimates
+    to population, weather and air quality data.
 License: MIT + file LICENSE
-URL: https://github.com/saketlab/bharatverse
+URL: https://bharatverse.saketlab.org, https://github.com/saketlab/bharatverse
 BugReports: https://github.com/saketlab/bharatverse/issues
 Depends:
     R (>= 4.1.0)
@@ -31,23 +27,27 @@ Suggests:
     censusindia,
     consumptionsurveyindia,
     educationsurveyindia,
+    fixest,
     ggplot2,
     householdtravelsurveyindia,
-    timeusesurveyindia,
+    knitr,
     lasi,
     nfhs1,
     nfhs2,
     nfhs3,
     nfhs4,
     nfhs5,
+    rmarkdown,
     sf,
     testthat (>= 3.0.0),
+    timeusesurveyindia,
     varunayan,
     vayuayan,
     withr
 Additional_repositories: https://saketlab.r-universe.dev
 Config/testthat/edition: 3
+VignetteBuilder: knitr
 Encoding: UTF-8
 Language: en-GB
 Roxygen: list(markdown = TRUE)
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2

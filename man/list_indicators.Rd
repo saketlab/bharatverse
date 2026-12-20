@@ -22,6 +22,12 @@ survey's own fact sheet indicators. The fact sheet lists come from the
 member packages, so they appear only for packages you have installed. Works
 without any survey data.
 }
+\details{
+Rows with \code{source == "harmonised"} come from \code{\link[=harmonised_indicators]{harmonised_indicators()}} and
+are estimated across surveys or rounds with \code{\link[=compare_indicator]{compare_indicator()}} (when
+\code{can_estimate = TRUE}). Rows with \code{source == "fact sheet"} are per-round
+fact sheet definitions used by \code{\link[=compare_nfhs]{compare_nfhs()}} and \code{\link[=nfhs_history]{nfhs_history()}}.
+}
 \examples{
 list_indicators("hces")
 list_indicators(topic = "vaccination")

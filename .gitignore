@@ -2,3 +2,7 @@
 .Rhistory
 *.tar.gz
 *.Rcheck
+docs
+vignettes/*_cache
+analyses/*_cache
+Rplots.pdf

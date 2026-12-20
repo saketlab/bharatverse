@@ -1,5 +1,10 @@
 # context sources share one long shape so add_context() can join them
 
+# output column of each variable in add_context() and add_weather()
+.BV_CONTEXT_COLS <- c(
+  population = "population", rainfall = "rainfall_mm", tmax = "tmax_c", tmin = "tmin_c", pm25 = "pm25_ugm3"
+)
+
 .bv_need <- function(pkgs, call = rlang::caller_env()) {
   miss <- pkgs[!.bv_installed(pkgs)]
   if (length(miss)) {
@@ -13,7 +18,7 @@
   }
 }
 
-# Current (36 states/UTs) boundaries; the census "lgd" layer reuses 2011 shapes
+# current 36 states/UTs; the census "lgd" layer reuses 2011 shapes
 .bv_state_shapes <- function() {
   if (is.null(.bv_cache$states)) {
     .bv_need(c("sf", "varunayan"))
@@ -83,64 +88,115 @@ population <- function(years, state = NULL) {
 #' are monthly means of the daily maximum or minimum (degrees C). Downloads on
 #' demand through \pkg{varunayan} and caches the grids.
 #'
-#' IMD temperature is on a 1-degree grid, so the smallest UTs (such as
-#' Chandigarh or Lakshadweep) may have no temperature cells; they are
-#' skipped and listed by [skipped()].
+#' IMD temperature is on a 1-degree grid and rainfall on a 0.25-degree grid.
+#' For each variable and year, the all-India IMD grid is read once and averaged
+#' over the grid cells inside each polygon. A polygon with no cell inside it
+#' (such as Delhi, Goa, Chandigarh or small districts) gets the nearest cell, so
+#' every state, UT and district is covered.
 #'
-#' @param state State names (any spelling).
+#' @param state State names (any spelling). `NULL` means every state.
+#'   Must be `NULL` when `by` is an sf object.
 #' @param years Years, such as `2015:2020`.
 #' @param variable One or more of `"rainfall"`, `"tmax"`, `"tmin"`.
-#' @return A tibble: `state`, `year`, `month`, `variable`, `value`, `unit`.
+#' @param by `"state"`, `"district"` (current LGD districts, from
+#'   [varunayan::load_india_boundaries()]) or an sf data frame of polygons,
+#'   such as a survey's own district boundaries. Its non-geometry columns
+#'   identify each polygon in the result.
+#' @param daily `TRUE` for one row per day instead of per month.
+#' @return A tibble: the place columns (`state`; `state`, `district`,
+#'   `district_code`; or your polygons' columns), then `year`, `month`
+#'   (and `date` when `daily = TRUE`), `variable`, `value`, `unit`. Monthly
+#'   rainfall is the month's total; monthly temperature is the mean of the
+#'   daily values.
 #' @seealso [add_context()] to attach yearly values to survey estimates.
 #' @export
 #' @examples
 #' \dontrun{
 #' weather("Kerala", 2019, c("rainfall", "tmax"))
+#' weather("Kerala", 2019, "tmax", by = "district", daily = TRUE)
 #' }
-weather <- function(state, years, variable = c("rainfall", "tmax", "tmin")) {
+weather <- function(state = NULL, years, variable = c("rainfall", "tmax", "tmin"),
+                    by = "state", daily = FALSE) {
   .bv_need(c("sf", "varunayan"))
   variable <- match.arg(variable, several.ok = TRUE)
-  states <- .bv_check_states(state)
   years <- .bv_check_years(years)
-  shapes <- .bv_state_shapes()
-  runs <- list()
-  for (st in states) {
-    tmp <- tempfile(fileext = ".geojson")
-    sf::st_write(shapes[shapes$state == st, ], tmp, quiet = TRUE)
-    # one call per year: a year IMD lacks fails alone; varunayan caches each year's grid
-    for (v in variable) for (y in years) runs[[paste(st, v, y)]] <- .bv_weather_one(st, v, y, tmp)
-    unlink(tmp)
+  if (!isTRUE(daily) && !isFALSE(daily)) .bv_abort("{.arg daily} must be {.code TRUE} or {.code FALSE}.")
+  if (inherits(by, "sf")) {
+    if (!is.null(state)) .bv_abort("Use {.arg state} or polygons in {.arg by}, not both.")
+    return(.bv_weather_grid(by, years, variable, daily))
   }
-  .bv_bind_runs(runs)
+  by <- rlang::arg_match0(by, c("state", "district"))
+  states <- .bv_check_states(state)
+  if (by == "district") {
+    return(.bv_weather_grid(.bv_district_shapes(states), years, variable, daily))
+  }
+  shapes <- .bv_state_shapes()
+  .bv_weather_grid(shapes[shapes$state %in% states, ], years, variable, daily)
 }
 
-.bv_weather_one <- function(st, v, y, tmp) {
-  id <- paste0("bharatverse_", make.names(st), "_", v, "_", y)
-  fetch <- function() {
-    if (v == "rainfall") {
-      varunayan::imd_rainfall_geojson(id, y, y, tmp, frequency = "monthly")
-    } else {
-      varunayan::imd_temperature_geojson(id, y, y, tmp, var_type = v, frequency = "monthly")
+# ponytail: reads all-India grids even for one small polygon; fine since IMD files are per year and cached
+.bv_district_shapes <- function(states) {
+  if (is.null(.bv_cache$districts)) {
+    g <- varunayan::load_india_boundaries("district")
+    g$state <- suppressWarnings(standardise_state(g$state_name))
+    g$district <- g$district_name
+    .bv_cache$districts <- g[, c("state", "district", "district_code")]
+  }
+  d <- .bv_cache$districts
+  d[d$state %in% states, ]
+}
+
+.bv_weather_grid <- function(polys, years, variable, daily) {
+  ids <- setdiff(names(polys), attr(polys, "sf_column"))
+  if (!length(ids)) .bv_abort("{.arg by} needs at least one column naming each polygon.")
+  if (!sf::st_is_longlat(polys)) polys <- sf::st_transform(polys, 4326)
+  old <- suppressMessages(sf::sf_use_s2(FALSE))
+  on.exit(suppressMessages(sf::sf_use_s2(old)), add = TRUE)
+  runs <- list()
+  for (v in variable) {
+    for (y in years) {
+      what <- paste(v, y)
+      col <- if (v == "rainfall") "rainfall" else "temperature"
+      df <- tryCatch(.bv_quietly(suppressWarnings({
+        grid <- if (v == "rainfall") {
+          varunayan::read_imd_rainfall(varunayan::download_imd_rainfall(y, y)[[1]], 0.25, y)
+        } else {
+          varunayan::read_imd_temperature(varunayan::download_imd_temperature(y, y, var_type = v)[[1]], v, y)
+        }
+        varunayan::aggregate_to_polygons(grid, polys, col,
+          method = "point_in_polygon",
+          polygon_id_cols = ids, by = "date", fill_empty = TRUE
+        )
+      })), error = function(e) e)
+      if (inherits(df, "error")) {
+        runs[[what]] <- list(audit = .bv_audit_row(what, "error", 0L, conditionMessage(df)))
+        next
+      }
+      d <- as.Date(df$date)
+      out <- tibble::as_tibble(df[ids])
+      out$year <- as.integer(format(d, "%Y"))
+      out$month <- as.integer(format(d, "%m"))
+      if (daily) out$date <- d
+      out$value <- df[[col]]
+      if (!daily) out <- .bv_monthly(out, ids, v)
+      out$variable <- v
+      out$unit <- if (v == "rainfall") "mm" else "degrees C"
+      runs[[what]] <- list(data = out, audit = .bv_audit_row(what, "ok", nrow(out), paste(nrow(polys), "polygons")))
     }
   }
-  what <- paste(v, y)
-  df <- tryCatch(.bv_quietly(suppressWarnings(fetch())), error = function(e) e)
-  if (inherits(df, "error")) {
-    return(list(audit = .bv_audit_row(st, "error", 0L, paste(what, conditionMessage(df)))))
-  }
-  col <- if (v == "rainfall") "rainfall" else "temperature"
-  if (is.null(df) || !nrow(df) || !col %in% names(df)) {
-    return(list(audit = .bv_audit_row(st, "no_coverage", 0L, paste("No IMD", what, "grid cells in this state"))))
-  }
-  df$year <- as.integer(format(as.Date(df$date), "%Y"))
-  df <- df[df$year == y, ]
-  agg <- dplyr::summarise(dplyr::group_by(df, .data$date), value = mean(.data[[col]], na.rm = TRUE), .groups = "drop")
-  d <- as.Date(agg$date)
-  out <- tibble::tibble(
-    state = st, year = as.integer(format(d, "%Y")), month = as.integer(format(d, "%m")),
-    variable = v, value = agg$value, unit = if (v == "rainfall") "mm" else "degrees C"
+  out <- dplyr::bind_rows(lapply(runs, `[[`, "data"))
+  attr(out, "bv_audit") <- dplyr::bind_rows(lapply(runs, `[[`, "audit"))
+  out
+}
+
+# daily values to months: rainfall sums, temperature averages, all-missing stays NA
+.bv_monthly <- function(d, ids, variable) {
+  total <- if (variable == "rainfall") sum else mean
+  dplyr::summarise(
+    dplyr::group_by(d, dplyr::across(dplyr::all_of(c(ids, "year", "month")))),
+    value = if (all(is.na(.data$value))) NA_real_ else total(.data$value, na.rm = TRUE),
+    .groups = "drop"
   )
-  list(data = out, audit = .bv_audit_row(st, "ok", nrow(out), what))
 }
 
 .bv_bind_runs <- function(runs) {
@@ -228,7 +284,7 @@ add_context <- function(x, variables = c("population", "rainfall", "tmax", "tmin
   miss <- setdiff(c("state", "year"), names(x))
   if (length(miss)) .bv_abort("{.arg x} needs column{?s} {.val {miss}}.")
   if (!is.numeric(x$year)) .bv_abort("{.arg x$year} must be numeric.")
-  cols <- c(population = "population", rainfall = "rainfall_mm", tmax = "tmax_c", tmin = "tmin_c", pm25 = "pm25_ugm3")
+  cols <- .BV_CONTEXT_COLS
   out <- tibble::as_tibble(x)
   out[intersect(unname(cols[variables]), names(out))] <- NULL
   out$.year <- .bv_start_year(out)
@@ -286,8 +342,7 @@ add_context <- function(x, variables = c("population", "rainfall", "tmax", "tmin
     } else if (.data$variable[1] == "rainfall") sum(.data$value) else mean(.data$value),
     .groups = "drop"
   )
-  names_map <- c(rainfall = "rainfall_mm", tmax = "tmax_c", tmin = "tmin_c", pm25 = "pm25_ugm3")
-  agg$variable <- names_map[agg$variable]
+  agg$variable <- .BV_CONTEXT_COLS[agg$variable]
   by_var <- split(agg, agg$variable)
   Reduce(
     function(a, b) dplyr::full_join(a, b, by = c("state", ".year")),

@@ -32,7 +32,7 @@
   "A & N Islands" = "Andaman & Nicobar Islands",
   "andaman and nicobar islands" = "Andaman & Nicobar Islands",
   "andaman and nicobar" = "Andaman & Nicobar Islands",
-  # pre-2020 NCVBDC reports have Dadra & Nagar Haveli and Daman & Diu as separate rows; both normalize to the merged UT
+  # pre-2020 NCVBDC reports list the two UTs separately
   "dadra and nagar haveli" = "Dadra & Nagar Haveli & Daman & Diu",
   "daman and diu" = "Dadra & Nagar Haveli & Daman & Diu",
   "dnhdd" = "Dadra & Nagar Haveli & Daman & Diu",
@@ -56,6 +56,8 @@
 #' @examples
 #' standardise_state(c("Orissa", "Dadra & Nagar Haveli and Daman & Diu"))
 standardise_state <- function(x) {
+  all_x <- x
+  x <- unique(x)
   keys <- .bv_state_key(x)
   canon_keys <- .bv_state_key(.BV_CANONICAL_STATES)
   alias_keys <- .bv_state_key(names(.BV_STATE_ALIASES))
@@ -67,10 +69,10 @@ standardise_state <- function(x) {
   still_na <- is.na(out) & !is.na(x)
   if (any(still_na)) {
     cli::cli_warn(c(
-      "!" = "Could not normalize state name{?s} {.val {unique(x[still_na])}}.",
+      "!" = "Could not normalize state name{?s} {.val {x[still_na]}}.",
       "i" = "Returning as-is."
     ))
     out[still_na] <- x[still_na]
   }
-  out
+  out[match(all_x, x)]
 }

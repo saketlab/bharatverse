@@ -65,3 +65,33 @@ test_that("add_context replaces its columns, keeps the audit, and joins one row 
   expect_true(all(is.na(b$pm25_ugm3)))
   expect_true("error" %in% skipped(b)$status)
 })
+
+test_that("weather() averages the grid over any polygons, monthly or daily", {
+  skip_if_not_installed("sf")
+  skip_if_not_installed("varunayan")
+  sq <- function(x0) sf::st_polygon(list(rbind(c(x0, 10), c(x0 + 1, 10), c(x0 + 1, 11), c(x0, 11), c(x0, 10))))
+  polys <- sf::st_sf(id = c("a", "b"), geometry = sf::st_sfc(sq(70), sq(80), crs = 4326))
+  days <- as.Date(c("2019-01-01", "2019-01-02", "2019-02-01"))
+  grid <- expand.grid(date = days, latitude = 10.5, longitude = c(70.5, 80.5))
+  grid$temperature <- ifelse(grid$longitude < 75, 30, 20) + as.numeric(format(grid$date, "%d"))
+  grid$rainfall <- 5
+  local_mocked_bindings(
+    download_imd_temperature = function(...) list("t"),
+    read_imd_temperature = function(...) grid[c("date", "latitude", "longitude", "temperature")],
+    download_imd_rainfall = function(...) list("r"),
+    read_imd_rainfall = function(...) grid[c("date", "latitude", "longitude", "rainfall")],
+    .package = "varunayan"
+  )
+  m <- weather(years = 2019, variable = c("tmax", "rainfall"), by = polys)
+  tm <- m[m$variable == "tmax", ]
+  expect_equal(tm$value[tm$id == "a" & tm$month == 1], 31.5)
+  expect_equal(tm$value[tm$id == "b" & tm$month == 2], 21)
+  rf <- m[m$variable == "rainfall", ]
+  expect_equal(rf$value[rf$id == "a" & rf$month == 1], 10)
+  d <- weather(years = 2019, variable = "tmax", by = polys, daily = TRUE)
+  expect_equal(nrow(d), 6L)
+  expect_s3_class(d$date, "Date")
+  expect_true(all(skipped(d)$status == "ok"))
+  expect_error(weather("Kerala", 2019, by = polys), "not both")
+  expect_error(weather("Kerala", 2019, by = "village"))
+})

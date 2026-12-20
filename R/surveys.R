@@ -1,76 +1,75 @@
 # survey registry; subdir is the folder name under the data root
 .BV_SURVEYS <- tibble::tribble(
-  ~survey, ~name, ~years, ~rounds, ~population, ~measures, ~unit, ~package, ~connect, ~find, ~option, ~subdir, ~access,
+  ~survey, ~name, ~years, ~rounds, ~population, ~measures, ~unit, ~package, ~connect, ~find, ~option, ~subdir, ~access, ~short_name, ~colour, ~owner,
   "nfhs1", "National Family Health Survey 1 (NFHS-1)", "1992-93", "1",
   "Ever-married women 13-49 and their households",
   "Fertility, family planning, maternal and child health, child mortality, immunisation, child nutrition",
   "Household, woman, child", "nfhs1", "nfhs1_connect", "nfhs1_find", "nfhs1.data_dir", "nfhs1",
-  "DHS Program, free registration",
+  "DHS Program, free registration", "NFHS-1", "pink", "saketlab",
   "nfhs2", "National Family Health Survey 2 (NFHS-2)", "1998-99", "1",
   "Ever-married women 15-49 and their households",
   "Fertility, family planning, maternal and child health, child mortality, nutrition, anaemia (first biomarkers)",
   "Household, woman, child", "nfhs2", "nfhs2_connect", "nfhs2_find", "nfhs2.data_dir", "nfhs2",
-  "DHS Program, free registration",
+  "DHS Program, free registration", "NFHS-2", "indigo", "saketlab",
   "nfhs3", "National Family Health Survey 3 (NFHS-3)", "2005-06", "1",
   "Women 15-49, men 15-54 and their households",
   "Fertility, family planning, maternal and child health, nutrition, anaemia, HIV, domestic violence",
   "Household, woman, man, child, couple", "nfhs3", "nfhs3_connect", "nfhs3_find", "nfhs3.data_dir", "nfhs3",
-  "DHS Program, free registration",
+  "DHS Program, free registration", "NFHS-3", "teal", "saketlab",
   "nfhs4", "National Family Health Survey 4 (NFHS-4)", "2015-16", "1",
   "Women 15-49, men 15-54 and their households; district-representative",
   "Fertility, maternal and child health, nutrition, anaemia, blood pressure, blood glucose, tobacco, domestic violence",
   "Household, woman, man, child, couple", "nfhs4", "nfhs4_connect", "nfhs4_find", "nfhs4.data_dir", "nfhs4",
-  "DHS Program, free registration",
+  "DHS Program, free registration", "NFHS-4", "blue", "saketlab",
   "nfhs5", "National Family Health Survey 5 (NFHS-5)", "2019-21", "1",
   "Women 15-49, men 15-54 and their households; district-representative",
   "Fertility, maternal and child health, nutrition, anaemia, blood pressure, blood glucose, tobacco, internet use, domestic violence",
   "Household, woman, man, child, couple", "nfhs5", "nfhs5_connect", "nfhs5_find", "nfhs5.data_dir", "nfhs5",
-  "DHS Program, free registration",
+  "DHS Program, free registration", "NFHS-5", "orange", "saketlab",
   "lasi", "Longitudinal Ageing Study in India (LASI), Wave 1", "2017-18", "Wave 1",
   "Adults 45 and older and their spouses (73,396 people)",
   "Chronic disease, biomarkers, functional and cognitive health, mental health, health care use, work, retirement, pensions, family and social support",
   "Household, person", "lasi", "lasi_connect", "lasi_find", "lasi.data_dir", "lasi",
-  "IIPS, free registration",
+  "IIPS, free registration", "LASI", "green", "saketlab",
   "hces", "NSS Household Consumption Expenditure Surveys (HCES)", "1983 to 2023-24", "38th to HCES 2023-24 (28 datasets)",
   "Households (all members)",
   "Monthly per capita consumption expenditure (MPCE), spending and quantities by item, food groups, nutrient intake",
   "Household, item", "consumptionsurveyindia", "ics_connect", NA, "ics.data_dir", "consumption_parquet",
-  "MoSPI microdata portal, API key (MOSPI_KEY)",
+  "MoSPI microdata portal, API key (MOSPI_KEY)", "HCES", "purple", "saketlab",
   "cmse", "NSS Comprehensive Modular Survey: Education (CMS-E)", "2025", "80th",
   "Households and all their members",
   "School and college attendance, type of institution, spending on education, private coaching",
   "Household, person", "educationsurveyindia", "esi_connect", "esi_find", "esi.data_dir", "education",
-  "MoSPI microdata portal, API key (MOSPI_KEY)",
+  "MoSPI microdata portal, API key (MOSPI_KEY)", "CMS-E", "red", "saketlab",
   "nhts", "National Household Travel Survey (NHTS)", "2025-26", "80th",
   "Households and all their members",
   "Trips, trip purpose, commute time and cost, mode of travel, departure times, vehicle ownership",
   "Household, person, trip", "householdtravelsurveyindia", NA, NA, NA, "nhts",
-  "MoSPI microdata portal, API key (MOSPI_KEY)",
+  "MoSPI microdata portal, API key (MOSPI_KEY)", "NHTS", "yellow", "saketlab",
   "tus", "Time Use Survey (TUS)", "1998, 2019, 2024", "TUS-1998 (six states), TUS-2019, TUS-2024",
   "Household members aged 6 and older; one 24-hour activity diary each",
   "Time spent on paid work, unpaid domestic and care work, learning, travel, leisure, sleep and self-care",
   "Household, person, activity", "timeusesurveyindia", "tus_connect", NA, "tus.data_dir", "timeuse_parquet",
-  "MoSPI microdata portal, API key (MOSPI_KEY)",
-  # Context sources: downloaded on demand by place and time, no microdata
+  "MoSPI microdata portal, API key (MOSPI_KEY)", "TUS", "gray", "saketlab",
+  # context sources: downloaded on demand, no microdata
   "census", "Census of India and population projections", "1901 to 2036", "Censuses 1901-2011; projections 2011-2036",
   "Everyone, counted by state, district and sub-district",
   "Population (denominators), age and sex, literacy, workers, housing, languages, SC/ST",
   "State, district, sub-district", "censusindia", NA, NA, NA, NA,
-  "Open; downloaded on demand",
+  "Open; downloaded on demand", NA, NA, "saketlab",
   "weather", "IMD gridded rainfall and temperature", "1901 onwards (rainfall), 1951 onwards (temperature)", "Daily grids",
   "Places: 0.25 degree rainfall grid, 1 degree temperature grid",
   "Rainfall, daily maximum and minimum temperature",
   "Grid cell, aggregated to state", "varunayan", NA, NA, NA, NA,
-  "Open; downloaded on demand",
+  "Open; downloaded on demand", NA, NA, "saketlab",
   "air", "Satellite PM2.5 (Washington University, V6GL03)", "1998 onwards", "Monthly grids",
   "Places: 0.01 degree global grid",
   "Fine particulate matter (PM2.5) concentration",
   "Grid cell, aggregated to state", "vayuayan", NA, NA, NA, NA,
-  "Open; downloaded on demand (one global file per month)"
+  "Open; downloaded on demand (one global file per month)", NA, NA, "saketlab"
 )
 .BV_SURVEYS$type <- ifelse(.BV_SURVEYS$survey %in% c("census", "weather", "air"), "context", "survey")
 
-# Other names users type for a survey
 .BV_ALIASES <- c(
   "nfhs-1" = "nfhs1", "nfhs-2" = "nfhs2", "nfhs-3" = "nfhs3", "nfhs-4" = "nfhs4", "nfhs-5" = "nfhs5",
   "lasi-1" = "lasi", "lasi wave 1" = "lasi",
@@ -83,7 +82,7 @@
   "air quality" = "air", "pm2.5" = "air", "pm25" = "air", "vayuayan" = "air"
 )
 
-# Resolve user input ("NFHS-5", "consumption") to registry ids; "nfhs" expands to all rounds
+# "nfhs" expands to all rounds
 .bv_survey_ids <- function(x, call = rlang::caller_env()) {
   if (is.null(x)) {
     return(.BV_SURVEYS$survey)
@@ -106,7 +105,7 @@
   unique(out)
 }
 
-# Survey ids to use when the user gave none: household surveys only
+# household surveys only
 .bv_default_surveys <- function(x) {
   if (is.null(x)) .BV_SURVEYS$survey[.BV_SURVEYS$type == "survey"] else .bv_survey_ids(x)
 }
@@ -122,6 +121,10 @@
   as.list(.BV_SURVEYS[match(id, .BV_SURVEYS$survey), ])
 }
 
+.bv_install_cmd <- function(pkg) {
+  sprintf('pak::pak("%s/%s")', .BV_SURVEYS$owner[match(pkg, .BV_SURVEYS$package)], pkg)
+}
+
 .bv_installed <- function(pkg) vapply(pkg, requireNamespace, logical(1), quietly = TRUE)
 
 #' List the surveys bharatverse covers
@@ -130,8 +133,6 @@
 #' interviewed, what they measure, and whether you have the package and the
 #' data to use them. Works offline and needs none of the member packages.
 #'
-#' @param topic Optional text to search in `measures` (for example
-#'   `"nutrition"` or `"travel"`).
 #' Besides the household surveys (`type = "survey"`), it lists three context
 #' sources (`type = "context"`) that describe places rather than people:
 #' `census` (population and its make-up), `weather` (IMD rainfall and
@@ -139,6 +140,8 @@
 #' `has_data` is `TRUE` once their package is installed. Use them through
 #' [population()], [weather()], [air_quality()] and [add_context()].
 #'
+#' @param topic Optional text to search in `measures` (for example
+#'   `"nutrition"` or `"travel"`).
 #' @return A tibble with one row per survey or source: `survey` (the id every
 #'   other function takes), `type`, `name`, `years`, `population`,
 #'   `measures`, `unit`, `package`, `installed` and `has_data`.
@@ -154,7 +157,6 @@ list_surveys <- function(topic = NULL) {
     out <- out[grepl(topic, out$measures, ignore.case = TRUE), , drop = FALSE]
   }
   out$installed <- unname(.bv_installed(out$package))
-  # context sources download on demand, so they are ready once installed
   out$has_data <- ifelse(out$type == "context", out$installed, vapply(
     out$survey, function(s) !is.na(survey_data_path(s, must_exist = FALSE)), logical(1),
     USE.NAMES = FALSE
@@ -203,7 +205,7 @@ print.bharatverse_survey <- function(x, ...) {
   if (x$installed) {
     cli::cli_alert_success("Package {.pkg {s$package}} is installed.")
   } else {
-    cli::cli_alert_danger("Package {.pkg {s$package}} is not installed: {.code install.packages(\"{s$package}\", repos = \"https://saketlab.r-universe.dev\")}")
+    cli::cli_alert_danger("Package {.pkg {s$package}} is not installed: {.code {(.bv_install_cmd(s$package))}}")
   }
   if (s$type == "context") {
     cli::cli_alert_info("Downloads on demand: see {.fn add_context}.")

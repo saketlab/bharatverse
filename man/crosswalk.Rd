@@ -4,7 +4,12 @@
 \alias{crosswalk}
 \title{How each survey measures an indicator}
 \usage{
-crosswalk(indicator = NULL, survey = NULL)
+crosswalk(
+  indicator = NULL,
+  survey = NULL,
+  fuzzy = FALSE,
+  fuzzy_threshold = 0.75
+)
 }
 \arguments{
 \item{indicator}{Optional indicator ids from \code{\link[=harmonised_indicators]{harmonised_indicators()}}. A
@@ -12,10 +17,18 @@ single string that is not an id is searched for (plain text, any case)
 in ids and labels.}
 
 \item{survey}{Optional survey ids to keep.}
+
+\item{fuzzy}{If \code{TRUE} and \code{indicator} is a single search string, match
+indicators using fuzzy string similarity instead of exact substring
+matching. Adds a \code{similarity} column sorted from highest to lowest.}
+
+\item{fuzzy_threshold}{Minimum similarity score to keep when \code{fuzzy = TRUE}
+(between 0 and 1, default \code{0.75}).}
 }
 \value{
 A tibble: \code{indicator}, \code{label}, \code{topic}, \code{kind}, \code{comparability},
-\code{survey}, \code{round}, \code{measured_as} and \code{note}.
+\code{survey}, \code{round}, \code{measured_as} and \code{note} (plus \code{similarity} when
+\code{fuzzy = TRUE}).
 }
 \description{
 The crosswalk: for one or more harmonised indicators, one row per survey
@@ -25,5 +38,6 @@ differs between surveys.
 \examples{
 crosswalk("electricity")
 crosswalk("hypertension")
+crosswalk("anemia", fuzzy = TRUE)
 crosswalk(survey = "lasi")
 }

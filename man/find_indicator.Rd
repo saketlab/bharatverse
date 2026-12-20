@@ -4,21 +4,36 @@
 \alias{find_indicator}
 \title{Search indicators by keyword}
 \usage{
-find_indicator(pattern, survey = NULL)
+find_indicator(pattern, survey = NULL, fuzzy = FALSE, fuzzy_threshold = 0.75)
 }
 \arguments{
-\item{pattern}{Text to look for, case-insensitive (a regular expression).}
+\item{pattern}{Text to look for, case-insensitive (a regular expression when
+\code{fuzzy = FALSE}, or plain text when \code{fuzzy = TRUE}).}
 
 \item{survey}{Optional survey ids from \code{\link[=list_surveys]{list_surveys()}}.}
+
+\item{fuzzy}{If \code{TRUE}, use fuzzy string matching instead of regular
+expression matching. Adds a \code{similarity} column (0 to 1) and sorts matches
+from highest to lowest similarity.}
+
+\item{fuzzy_threshold}{Minimum similarity score to return when \code{fuzzy = TRUE}
+(between 0 and 1, default \code{0.75}). Higher values return fewer, closer
+matches.}
 }
 \value{
-The matching rows of \code{\link[=list_indicators]{list_indicators()}}.
+The matching rows of \code{\link[=list_indicators]{list_indicators()}} (with an extra \code{similarity}
+column when \code{fuzzy = TRUE}).
 }
 \description{
 Looks for \code{pattern} in indicator ids, labels and topics across the surveys.
+Set \code{fuzzy = TRUE} to match typos, spelling variants (such as \code{"anemia"} vs.
+\code{"anaemia"}, \code{"cesarean"} vs. \code{"caesarean"}, \code{"diarrhea"} vs. \code{"diarrhoea"})
+and multi-word phrases using token-level string similarity.
 }
 \examples{
 find_indicator("anaemia|anemia")
+find_indicator("anemia", fuzzy = TRUE)
+find_indicator("measels", fuzzy = TRUE)
 find_indicator("internet")
 }
 \seealso{

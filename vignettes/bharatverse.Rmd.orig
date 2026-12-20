@@ -1,0 +1,116 @@
+---
+title: "Introduction to bharatverse"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Introduction to bharatverse}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>", message = FALSE, warning = FALSE,
+  dpi = 120, fig.width = 7, fig.height = 4,
+  fig.path = file.path(tempdir(), "bharatverse-intro-figs/")
+)
+knitr::opts_knit$set(upload.fun = knitr::image_uri)
+options(width = 90)
+```
+
+Use bharatverse to compare indicators across India's household surveys. Each
+survey has its own R package.
+
+## The packages
+
+| Package | Survey | Years | Measures |
+|---|---|---|---|
+| [nfhs1](https://nfhs1.saketlab.org), [nfhs2](https://nfhs2.saketlab.org), [nfhs3](https://nfhs3.saketlab.org), [nfhs4](https://nfhs4.saketlab.org), [nfhs5](https://nfhs5.saketlab.org) | National Family Health Surveys | 1992-93 to 2019-21 | Fertility, maternal and child health, nutrition |
+| [lasi](https://lasi.saketlab.org) | Longitudinal Ageing Study in India, Wave 1 | 2017-18 | Health, work and family support at ages 45 and older |
+| [consumptionsurveyindia](https://consumptionsurveyindia.saketlab.org) | Household Consumption Expenditure Surveys | 1983 to 2023-24 | Household spending and quantities by item |
+| [educationsurveyindia](https://esi.saketlab.org) | Comprehensive Modular Survey: Education | 2025 | Enrolment, school type, spending on education |
+| [householdtravelsurveyindia](https://householdtravelsurveyindia.saketlab.org) | National Household Travel Survey | 2025-26 | Trips, commuting, mode of travel |
+| timeusesurveyindia | Time Use Surveys | 1998, 2019, 2024 | Time spent on work, care, learning and leisure |
+
+| Package | State-level context |
+|---|---|
+| [censusindia](https://censusindia.saketlab.org) | Census counts and population projections |
+| [varunayan](https://varunayan.saketlab.org) | Rainfall and temperature |
+| [vayuayan](https://vayuayan.saketlab.org) | Satellite PM2.5 |
+
+## Setup
+
+```{r, eval = FALSE}
+# install.packages("pak")
+pak::pak("saketlab/bharatverse")
+pak::pak(c("saketlab/nfhs5", "saketlab/lasi"))
+```
+
+You need the survey data on disk to compute estimates. Run
+`describe_survey("nfhs5")` to see who provides it.
+
+```{r setup}
+library(bharatverse)
+set_data_dir("~/data")
+```
+
+## Find a survey
+
+```{r surveys}
+list_surveys(topic = "nutrition")[, c("survey", "name", "years")]
+```
+
+## Compare definitions
+
+```{r compare}
+common_indicators(c("nfhs5", "lasi", "hces"))[, c("indicator", "label", "comparability")]
+crosswalk("clean_cooking_fuel")[, c("survey", "round", "measured_as")]
+```
+
+## Search indicators and variables
+
+```{r search}
+find_indicator("stunting")[, c("survey", "indicator", "label")]
+head(find_variable("diabetes", surveys = "nfhs5"), 5)
+```
+
+## Estimate across surveys
+
+```{r estimate}
+x <- compare_indicator(c("electricity", "clean_cooking_fuel"))
+x[, c("indicator", "round", "value", "n")]
+```
+
+```{r plot, fig.alt = "Share of households with electricity and with clean cooking fuel, by survey year, for NFHS and HCES."}
+library(ggplot2)
+ggplot(x, aes(year, value, colour = indicator)) +
+  geom_line() +
+  geom_point(size = 2) +
+  labs(x = NULL, y = "%") +
+  theme_bv()
+```
+
+Run `skipped(x)` to see which surveys it left out and why.
+
+## Query one survey
+
+```{r connect}
+con <- connect_survey("lasi")
+survey_table(con, "individual") |>
+  dplyr::summarise(people = dplyr::n(), mean_age = mean(dm005, na.rm = TRUE)) |>
+  dplyr::collect()
+disconnect_survey(con)
+```
+
+## Add population, weather or air quality
+
+```{r context}
+est <- compare_indicator("clean_cooking_fuel", surveys = "nfhs5", by = "state")
+est <- add_context(est, "population")
+head(est[, c("state", "year", "value", "population")])
+```
+
+## More
+
+- `nfhs_history()`: one indicator across NFHS rounds
+- `biomarkers()`: blood pressure, glucose, haemoglobin and BMI by respondent
+- [All functions](https://bharatverse.saketlab.org/reference/)

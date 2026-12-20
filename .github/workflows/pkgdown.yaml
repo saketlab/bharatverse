@@ -1,0 +1,85 @@
+on:
+  push:
+    branches: [main, master]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+name: pkgdown
+
+permissions:
+  contents: read
+
+jobs:
+  pkgdown:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    concurrency:
+      group: pkgdown-${{ github.event_name != 'pull_request' || github.run_id }}
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          # Suggests are the private survey packages, which CI cannot install
+          dependencies: '"hard"'
+          extra-packages: any::pkgdown, any::knitr, any::rmarkdown, local::.
+          needs: website
+
+      - name: Build pkgdown site
+        run: |
+          # Vignettes are knitted locally (vignettes/prebuild.R): CI has no survey data.
+          pkgdown::build_site(
+            new_process = FALSE,
+            install = FALSE,
+            lazy = FALSE,
+            devel = FALSE
+          )
+        shell: Rscript {0}
+
+      - name: Post-process site
+        run: Rscript pkgdown/postprocess.R
+
+      - name: Prepare deploy directory
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.HOSTINGER_HOST }}
+          username: ${{ secrets.HOSTINGER_USER }}
+          key: ${{ secrets.HOSTINGER_SSH_KEY }}
+          port: ${{ secrets.HOSTINGER_PORT || 22 }}
+          script: |
+            mkdir -p /var/www/r-pkgdown/bharatverse/docs.new
+
+      - name: Upload site
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.HOSTINGER_HOST }}
+          username: ${{ secrets.HOSTINGER_USER }}
+          key: ${{ secrets.HOSTINGER_SSH_KEY }}
+          port: ${{ secrets.HOSTINGER_PORT || 22 }}
+          source: "docs/*"
+          target: "/var/www/r-pkgdown/bharatverse/docs.new/"
+          strip_components: 1
+          overwrite: true
+
+      - name: Swap live site
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.HOSTINGER_HOST }}
+          username: ${{ secrets.HOSTINGER_USER }}
+          key: ${{ secrets.HOSTINGER_SSH_KEY }}
+          port: ${{ secrets.HOSTINGER_PORT || 22 }}
+          script: |
+            rm -rf /var/www/r-pkgdown/bharatverse/docs.old
+            mv /var/www/r-pkgdown/bharatverse/docs /var/www/r-pkgdown/bharatverse/docs.old 2>/dev/null || true
+            mv /var/www/r-pkgdown/bharatverse/docs.new /var/www/r-pkgdown/bharatverse/docs
+            rm -rf /var/www/r-pkgdown/bharatverse/docs.old
+            echo "Deployed bharatverse to https://bharatverse.saketlab.org"

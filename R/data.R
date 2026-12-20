@@ -33,7 +33,7 @@ set_data_dir <- function(path) {
   root
 }
 
-# A built survey folder holds Parquet or DuckDB files; nhts may be a zip file
+# nhts may be a zip file
 .bv_has_files <- function(path) {
   !is.null(path) && !is.na(path) && nzchar(path) && file.exists(path) &&
     (!dir.exists(path) || length(list.files(path, pattern = "\\.(parquet|duckdb|zip|TXT)$")) > 0L)

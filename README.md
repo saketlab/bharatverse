@@ -1,17 +1,43 @@
 # bharatverse <img src="man/figures/logo.png" align="right" height="139" alt="bharatverse logo" />
 
-bharatverse is an ecossytem of packages but combined into one to find, compare and combine unit-level data from Indian household
-surveys.
+<!-- badges: start -->
+[![pkgdown](https://img.shields.io/badge/docs-bharatverse.saketlab.org-blue)](https://bharatverse.saketlab.org)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://opensource.org/licenses/MIT)
+<!-- badges: end -->
 
-## Install
+bharatverse finds, compares and combines unit-level data from Indian household
+surveys. Each survey has its own R package. bharatverse is the one place that tells
+you what each survey measures, which indicators are comparable, and how they change
+between surveys and rounds.
+
+| Survey | Years | Package |
+|---|---|---|
+| National Family Health Surveys 1 to 5 | 1992-93 to 2019-21 | [nfhs1](https://nfhs1.saketlab.org), [nfhs2](https://nfhs2.saketlab.org), [nfhs3](https://nfhs3.saketlab.org), [nfhs4](https://nfhs4.saketlab.org), [nfhs5](https://nfhs5.saketlab.org) |
+| Longitudinal Ageing Study in India, Wave 1 | 2017-18 | [lasi](https://lasi.saketlab.org) |
+| NSS Household Consumption Expenditure Surveys | 1983 to 2023-24 | [consumptionsurveyindia](https://consumptionsurveyindia.saketlab.org) |
+| NSS Comprehensive Modular Survey: Education | 2025 | [educationsurveyindia](https://esi.saketlab.org) |
+| National Household Travel Survey | 2025-26 | [householdtravelsurveyindia](https://householdtravelsurveyindia.saketlab.org) |
+| Time Use Surveys | 1998, 2019, 2024 | timeusesurveyindia |
+
+Population, weather and air quality come from
+[censusindia](https://censusindia.saketlab.org),
+[varunayan](https://varunayan.saketlab.org) and
+[vayuayan](https://vayuayan.saketlab.org).
+
+## Installation
 
 ```r
-install.packages("bharatverse", repos = c("https://saketlab.r-universe.dev", getOption("repos")))
+# install.packages("pak")
+pak::pak("saketlab/bharatverse")
+
+# Then the package of each survey that you want to use
+pak::pak(c("saketlab/nfhs5", "saketlab/lasi"))
 ```
 
-Install the package of each survey you want to use the same way.
+The lists, the search and the crosswalks work without the microdata. Estimates need
+the data of each survey on your computer. `describe_survey()` tells you how to get it.
 
-## 1. What exists?
+## What exists?
 
 ```r
 library(bharatverse)
@@ -21,7 +47,7 @@ list_surveys(topic = "nutrition")
 describe_survey("lasi")            # one survey in detail, with how to get its data
 ```
 
-## 2. What can be compared?
+## What can be compared?
 
 ```r
 list_topics()
@@ -35,7 +61,7 @@ crosswalk("electricity")                                  # how each survey meas
 (small differences, explained in `note`) or `conceptual` (same idea, measured
 differently).
 
-## 3. Search
+## Search
 
 ```r
 find_indicator("internet")          # harmonised and fact sheet indicators
@@ -43,11 +69,11 @@ list_indicators("nfhs5")
 find_variable("diabetes")           # raw variables in every survey you have data for
 ```
 
-## 4. Estimate from your data
-
+## Estimate from your data
 
 ```r
 set_data_dir("~/data")              # or BHARATVERSE_DATA_DIR in ~/.Renviron
+download_survey("nfhs5")            # prebuilt data from the private saketlab/bharatverse-data (needs gh and access)
 
 x <- compare_indicator(c("electricity", "clean_cooking_fuel"), by = "residence")
 skipped(x)                          # surveys left out, and how to fix each
@@ -58,7 +84,7 @@ survey_table(con, "individual")
 disconnect_survey(con)
 ```
 
-## 5. Add population, weather and air quality
+## Add population, weather and air quality
 
 ```r
 population(2019:2021, state = "Bihar")
@@ -72,7 +98,7 @@ add_context(est, c("population", "rainfall", "pm25"))  # yearly values joined by
 PM2.5 downloads one global file per month the first time (cached after), so
 start with a few months.
 
-## 6. NFHS across rounds
+## NFHS across rounds
 
 ```r
 nfhs_history("stunting")            # definition and variables in each round

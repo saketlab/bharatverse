@@ -38,9 +38,18 @@ sheet indicator and demographic rate. With an indicator name, returns its
 variables and definition in each round. With \code{cons}, also computes the
 estimate of each round, \code{change_from_prev} and \code{change_from_first}.
 }
+\details{
+\code{nfhs_history()} covers per-round fact sheet indicators and demographic
+rates. For harmonised indicators from \code{\link[=harmonised_indicators]{harmonised_indicators()}} (shown with
+\code{source == "harmonised"} in \code{\link[=find_indicator]{find_indicator()}}), use \code{\link[=crosswalk]{crosswalk()}} for
+definitions and \code{\link[=compare_indicator]{compare_indicator()}} for estimates.
+}
 \examples{
 \dontrun{
 nfhs_history()
 nfhs_history("unmet_need")
 }
+}
+\seealso{
+\code{\link[=compare_indicator]{compare_indicator()}} and \code{\link[=crosswalk]{crosswalk()}} for harmonised indicators.
 }

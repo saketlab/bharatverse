@@ -8,13 +8,7 @@ list_surveys(topic = NULL)
 }
 \arguments{
 \item{topic}{Optional text to search in \code{measures} (for example
-\code{"nutrition"} or \code{"travel"}).
-Besides the household surveys (\code{type = "survey"}), it lists three context
-sources (\code{type = "context"}) that describe places rather than people:
-\code{census} (population and its make-up), \code{weather} (IMD rainfall and
-temperature) and \code{air} (satellite PM2.5). They download on demand, so their
-\code{has_data} is \code{TRUE} once their package is installed. Use them through
-\code{\link[=population]{population()}}, \code{\link[=weather]{weather()}}, \code{\link[=air_quality]{air_quality()}} and \code{\link[=add_context]{add_context()}}.}
+\code{"nutrition"} or \code{"travel"}).}
 }
 \value{
 A tibble with one row per survey or source: \code{survey} (the id every
@@ -25,6 +19,14 @@ other function takes), \code{type}, \code{name}, \code{years}, \code{population}
 The starting point: which surveys exist, what years they cover, who they
 interviewed, what they measure, and whether you have the package and the
 data to use them. Works offline and needs none of the member packages.
+}
+\details{
+Besides the household surveys (\code{type = "survey"}), it lists three context
+sources (\code{type = "context"}) that describe places rather than people:
+\code{census} (population and its make-up), \code{weather} (IMD rainfall and
+temperature) and \code{air} (satellite PM2.5). They download on demand, so their
+\code{has_data} is \code{TRUE} once their package is installed. Use them through
+\code{\link[=population]{population()}}, \code{\link[=weather]{weather()}}, \code{\link[=air_quality]{air_quality()}} and \code{\link[=add_context]{add_context()}}.
 }
 \examples{
 list_surveys()

@@ -8,17 +8,23 @@ harmonised_indicators(
   topic = NULL,
   survey = NULL,
   comparability = NULL,
-  kind = c("indicator", "variable", "all")
+  kind = c("indicator", "variable", "all"),
+  match = c("any", "all")
 )
 }
 \arguments{
 \item{topic}{Optional topic, such as \code{"Maternal care"}. See \code{\link[=list_topics]{list_topics()}}.}
 
-\item{survey}{Optional survey ids: keep indicators covered by any of them.}
+\item{survey}{Optional survey ids: keep indicators covered by any (\code{match = "any"})
+or all (\code{match = "all"}) of them. \code{"nfhs"} expands to all five NFHS rounds.}
 
 \item{comparability}{Optional subset of \code{c("direct", "with_caveats", "conceptual")}.}
 
 \item{kind}{\code{"indicator"} (default), \code{"variable"} or \code{"all"}.}
+
+\item{match}{How to match multiple \code{survey} values: \code{"any"} (default, union)
+keeps indicators present in at least one listed survey; \code{"all"}
+(intersection) keeps only indicators present in every listed survey.}
 }
 \value{
 A tibble with one row per indicator: \code{indicator}, \code{label}, \code{topic},
@@ -42,8 +48,11 @@ different names in different NFHS rounds).
 \examples{
 harmonised_indicators()
 harmonised_indicators(survey = c("lasi", "hces"))
-harmonised_indicators(topic = "Household environment", comparability = "direct")
+harmonised_indicators(survey = c("nfhs", "lasi"), match = "all")
+harmonised_indicators(topic = "Household", comparability = "direct")
 }
 \seealso{
-\code{\link[=crosswalk]{crosswalk()}} for how each survey measures one indicator.
+\code{\link[=common_indicators]{common_indicators()}} to intersect across surveys including NFHS
+fact sheet catalogues, \code{\link[=crosswalk]{crosswalk()}} for how each survey measures one
+indicator.
 }

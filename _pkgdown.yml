@@ -1,0 +1,117 @@
+url: https://bharatverse.saketlab.org
+
+development:
+  mode: auto
+
+template:
+  bootstrap: 5
+  light-switch: true
+  preset: default
+  bslib:
+    primary: "#1476DC"
+    border-radius: "0.5rem"
+  opengraph:
+    image:
+      src: logo.png
+      alt: "bharatverse R package hex logo"
+  includes:
+    in_header: |
+      <meta name="theme-color" content="#1476DC">
+
+home:
+  title: "bharatverse - Indian Household Surveys in R"
+  description: >
+    Find, compare and combine unit-level data from Indian household surveys:
+    the National Family Health Surveys 1 to 5, the Longitudinal Ageing Study in
+    India, and the National Sample Surveys of consumption, education, travel and
+    time use.
+
+navbar:
+  structure:
+    left: [intro, reference, news]
+    right: [search, github, lightswitch]
+  components:
+    github:
+      icon: fab fa-github fa-lg
+      href: https://github.com/saketlab/bharatverse
+      aria-label: GitHub
+
+reference:
+- title: "What exists"
+  contents:
+  - list_surveys
+  - describe_survey
+  - list_topics
+- title: "What can be compared"
+  contents:
+  - harmonised_indicators
+  - common_indicators
+  - crosswalk
+- title: "Search"
+  contents:
+  - find_indicator
+  - list_indicators
+  - find_variable
+- title: "Data and connections"
+  contents:
+  - set_data_dir
+  - download_survey
+  - survey_data_path
+  - connect_survey
+  - disconnect_survey
+  - survey_tables
+  - survey_table
+- title: "Estimates"
+  contents:
+  - compare_indicator
+  - skipped
+- title: "NFHS across rounds"
+  contents:
+  - nfhs_history
+  - plot_nfhs_history
+  - connect_nfhs
+  - disconnect_nfhs
+  - pool_nfhs
+  - compare_nfhs
+- title: "Biomarkers, weather and time of day"
+  contents:
+  - biomarkers
+  - survey_districts
+  - add_weather
+  - weather_effects
+  - plot_weather_cells
+  - biomarker_times
+  - hour_effects
+  - plot_hour_effects
+- title: "Plot style"
+  desc: Colours, theme and labels used by the plots.
+  contents:
+  - theme_bv
+  - scale_colour_bv
+  - bv_colors
+  - bv_label
+- title: "Population, weather and air quality"
+  contents:
+  - population
+  - weather
+  - air_quality
+  - add_context
+- title: "States"
+  contents:
+  - standardise_state
+  - match_state_borders
+- title: internal
+  contents:
+  - bharatverse-package
+
+authors:
+  Saket Choudhary:
+    href: https://github.com/saketkc
+
+footer:
+  structure:
+    left: developed_by
+    right: built_with
+  components:
+    developed_by: "Developed by [Saket Choudhary](https://saketlab.org)"
+    built_with: "Built with [pkgdown](https://pkgdown.r-lib.org/)"

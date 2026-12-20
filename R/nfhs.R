@@ -47,7 +47,6 @@
   "u5mr", "Child mortality", "Under-five mortality rate (deaths per 1,000 live births)", "mortality", "U5MR", "br", "v005, v008, b3, b5, b7", "Synthetic-cohort probability of dying before age 60 months (60-month period)"
 )
 
-
 .bv_check_rounds <- function(rounds) {
   rounds <- sort(unique(as.integer(rounds)))
   if (!length(rounds) || any(is.na(rounds) | rounds < 1L | rounds > 5L)) {
@@ -63,23 +62,67 @@
   invisible(cons)
 }
 
-.bv_nfhs_pkg <- function(con) {
+.bv_nfhs_pkg <- function(con, fallback = NULL) {
   pkg <- attr(con, "nfhs_pkg")
   if (is.character(pkg) && length(pkg) == 1L && grepl("^nfhs[1-5]$", pkg)) {
     return(pkg)
   }
-  cli::cli_abort("Cannot tell which NFHS package opened this connection. Use {.fn nfhs1_connect} through {.fn nfhs5_connect}.")
+  bv <- attr(con, "bv_survey")
+  if (is.character(bv) && length(bv) == 1L && grepl("^nfhs[1-5]$", bv)) {
+    return(bv)
+  }
+  # older nfhs1..5 builds set nfhsX_* attributes instead of nfhs_pkg
+  anames <- names(attributes(con))
+  if (length(anames)) {
+    pat <- "^(nfhs[1-5])_(partition|parquet|labels|fields|data_dir)$"
+    hits <- unique(sub(pat, "\\1", grep(pat, anames, value = TRUE)))
+    if (length(hits) == 1L) {
+      return(hits)
+    }
+  }
+  if (is.character(fallback) && length(fallback) == 1L && grepl("^nfhs[1-5]$", fallback)) {
+    return(fallback)
+  }
+  cli::cli_abort(c(
+    "x" = "Cannot tell which NFHS package opened this connection.",
+    "i" = "Open connections with {.fn connect_nfhs} or {.fn nfhs1_connect} through {.fn nfhs5_connect} (reinstall the round package if it is outdated)."
+  ))
+}
+
+.bv_cons_pkgs <- function(cons) {
+  nms <- names(cons) %||% rep("", length(cons))
+  vapply(seq_along(cons), function(i) .bv_nfhs_pkg(cons[[i]], fallback = nms[[i]]), character(1))
+}
+
+.bv_harmonised_nfhs_rounds <- function(indicator) {
+  grep("^nfhs", .bv_hc_supported_surveys()[[indicator]], value = TRUE)
+}
+
+.bv_fmt_round_labels <- function(pkgs) {
+  paste0("NFHS-", .bv_round_num(pkgs))
+}
+
+.bv_compare_indicator_call <- function(indicators, surveys = "nfhs") {
+  arg <- if (length(indicators) == 1L) {
+    sprintf('"%s"', indicators)
+  } else {
+    sprintf("c(%s)", paste(sprintf('"%s"', indicators), collapse = ", "))
+  }
+  if (is.null(surveys)) {
+    sprintf("compare_indicator(%s)", arg)
+  } else {
+    sprintf('compare_indicator(%s, surveys = "%s")', arg, surveys)
+  }
 }
 
 .bv_nfhs_fn <- function(pkg, name) {
   if (!requireNamespace(pkg, quietly = TRUE)) {
-    cli::cli_abort("Package {.pkg {pkg}} is needed for this NFHS round. Install it from {.url https://saketlab.r-universe.dev}.")
+    cli::cli_abort("Package {.pkg {pkg}} is needed for this NFHS round. Install it with {.code {(.bv_install_cmd(pkg))}}.")
   }
   getExportedValue(pkg, paste0(pkg, "_", name))
 }
 
 .bv_round_num <- function(pkg) as.integer(sub("^nfhs", "", pkg))
-
 
 #' Put state names on the borders of one NFHS era
 #'
@@ -119,7 +162,6 @@ match_state_borders <- function(state, era = .BV_NFHS_ERAS) {
   out[match(state, u)]
 }
 
-
 #' Connect to several NFHS rounds
 #'
 #' Opens one connection per round with that round's package
@@ -152,7 +194,10 @@ connect_nfhs <- function(dirs = NULL, base_dir = NULL, rounds = 1:5, ...) {
       skipped <- c(skipped, pkg)
       next
     }
-    cons[[pkg]] <- .bv_nfhs_fn(pkg, "connect")(found[[pkg]], ...)
+    con <- .bv_nfhs_fn(pkg, "connect")(found[[pkg]], ...)
+    if (is.null(attr(con, "nfhs_pkg"))) attr(con, "nfhs_pkg") <- pkg
+    if (is.null(attr(con, "nfhs_data_dir"))) attr(con, "nfhs_data_dir") <- found[[pkg]]
+    cons[[pkg]] <- con
   }
   if (!length(cons)) {
     cli::cli_abort(c(
@@ -188,16 +233,17 @@ connect_nfhs <- function(dirs = NULL, base_dir = NULL, rounds = 1:5, ...) {
   out
 }
 
-
 #' Close connections from `connect_nfhs()`
 #'
 #' @param cons List of NFHS connections.
 #' @return Invisible `NULL`.
 #' @export
 disconnect_nfhs <- function(cons) {
-  for (con in cons) {
+  nms <- names(cons) %||% rep("", length(cons))
+  for (i in seq_along(cons)) {
+    con <- cons[[i]]
     if (is.null(con)) next
-    pkg <- tryCatch(.bv_nfhs_pkg(con), error = function(e) NULL)
+    pkg <- tryCatch(.bv_nfhs_pkg(con, fallback = nms[[i]]), error = function(e) NULL)
     if (!is.null(pkg) && requireNamespace(pkg, quietly = TRUE)) {
       .bv_nfhs_fn(pkg, "disconnect")(con)
     } else if (requireNamespace("DBI", quietly = TRUE) && DBI::dbIsValid(con)) {
@@ -206,7 +252,6 @@ disconnect_nfhs <- function(cons) {
   }
   invisible(NULL)
 }
-
 
 #' @export
 print.nfhs_connections <- function(x, ...) {
@@ -217,7 +262,6 @@ print.nfhs_connections <- function(x, ...) {
   }
   invisible(x)
 }
-
 
 #' Pool harmonized microdata across NFHS rounds
 #'
@@ -248,7 +292,7 @@ pool_nfhs <- function(cons, domain, era = .BV_NFHS_ERAS,
   era <- match.arg(era)
   weight_scale <- match.arg(weight_scale)
   .bv_check_cons(cons)
-  pkgs <- vapply(cons, .bv_nfhs_pkg, character(1))
+  pkgs <- .bv_cons_pkgs(cons)
   parts <- list()
   for (i in order(.bv_round_num(pkgs))) {
     df <- .bv_nfhs_fn(pkgs[[i]], "harmonize")(cons[[i]], domain = domain)
@@ -273,10 +317,8 @@ pool_nfhs <- function(cons, domain, era = .BV_NFHS_ERAS,
   )
 }
 
-
-# one round's fact sheet indicators, fertility or child mortality, with an era state column
-.bv_nfhs_fetch <- function(con, type, level, era, indicators = NULL, ...) {
-  pkg <- .bv_nfhs_pkg(con)
+.bv_nfhs_fetch <- function(con, type, level, era, indicators = NULL, pkg = NULL, ...) {
+  pkg <- .bv_nfhs_pkg(con, fallback = pkg)
   by <- if (level == "state") "state" else "national"
   res <- switch(type,
     factsheet = {
@@ -317,11 +359,16 @@ pool_nfhs <- function(cons, domain, era = .BV_NFHS_ERAS,
   }), use.names = FALSE)
 }
 
-
 #' Compare indicators, fertility or child mortality across NFHS rounds
 #'
 #' Runs `nfhsX_factsheet()`, `nfhsX_fertility()` or `nfhsX_child_mortality()`
 #' on each connection and stacks the results.
+#'
+#' `compare_nfhs()` computes each round's own fact sheet indicators. For
+#' harmonised indicators from [harmonised_indicators()] (shown with
+#' `source == "harmonised"` in [find_indicator()]), use [compare_indicator()],
+#' which computes directly from microdata across rounds even when an indicator
+#' is not in a round's fact sheet catalogue.
 #'
 #' @param cons Connections from [connect_nfhs()].
 #' @param indicators Fact sheet indicator names, or `NULL` for all. Used only
@@ -335,6 +382,8 @@ pool_nfhs <- function(cons, domain, era = .BV_NFHS_ERAS,
 #' @param ... Passed to the round function.
 #' @return Tibble with `round`, `round_num`, `survey_year`, `state` and the
 #'   result columns of each round.
+#' @seealso [compare_indicator()] for harmonised indicators across NFHS and
+#'   other surveys, [nfhs_history()] for fact sheet definitions by round.
 #' @export
 #' @examples
 #' \dontrun{
@@ -350,8 +399,9 @@ compare_nfhs <- function(cons, indicators = NULL,
   type <- match.arg(type)
   era <- match.arg(era)
   .bv_check_cons(cons)
-  pkgs <- vapply(cons, .bv_nfhs_pkg, character(1))
+  pkgs <- .bv_cons_pkgs(cons)
   parts <- list()
+  missing_by_ind <- list()
   for (i in order(.bv_round_num(pkgs))) {
     pkg <- pkgs[[i]]
     k <- .bv_round_num(pkg)
@@ -361,11 +411,14 @@ compare_nfhs <- function(cons, indicators = NULL,
       if (!is.null(indicators)) {
         use <- intersect(indicators, meta$name)
         gone <- setdiff(indicators, use)
-        if (length(gone)) cli::cli_inform("NFHS-{k}: no indicator{?s} {.val {gone}}.")
+        if (length(gone)) {
+          cli::cli_inform("NFHS-{k}: no fact sheet {cli::qty(gone)}indicator{?s} {.val {gone}}.")
+          for (g in gone) missing_by_ind[[g]] <- c(missing_by_ind[[g]], pkg)
+        }
         if (!length(use)) next
       }
     }
-    res <- .bv_nfhs_fetch(cons[[i]], type, level, era, indicators = use, ...)
+    res <- .bv_nfhs_fetch(cons[[i]], type, level, era, indicators = use, pkg = pkg, ...)
     if (type == "factsheet" && !"name" %in% names(res)) {
       res$name <- meta$name[match(res$indicator, meta$indicator)]
     }
@@ -375,7 +428,45 @@ compare_nfhs <- function(cons, indicators = NULL,
     )
   }
   if (!length(parts)) {
-    cli::cli_abort("No results from the given connections.")
+    if (type == "factsheet" && !is.null(indicators)) {
+      estimable <- .bv_estimable()
+      harm_hits <- intersect(indicators, estimable)
+      if (length(harm_hits)) {
+        call_str <- .bv_compare_indicator_call(harm_hits, surveys = "nfhs")
+        cli::cli_abort(c(
+          "x" = "None of {.val {indicators}} is a fact sheet indicator in the connected NFHS rounds.",
+          "i" = "{.fn compare_nfhs} computes per-round fact sheet indicators, while {.val {harm_hits}} {?is a/are} harmonised indicator{?s}.",
+          "i" = "Use {.code {call_str}} instead."
+        ))
+      }
+      rate_hits <- intersect(tolower(indicators), .BV_NFHS_RATES$name)
+      if (length(rate_hits)) {
+        cli::cli_abort(c(
+          "x" = "{.val {rate_hits}} {?is a/are} demographic rate{?s}, not fact sheet indicator{?s}.",
+          "i" = "Use {.code type = \"fertility\"} or {.code type = \"mortality\"} in {.fn compare_nfhs}, or use {.fn nfhs_history}."
+        ))
+      }
+    }
+    cli::cli_abort(c(
+      "x" = "No results from the given connections.",
+      "i" = "See {.fn nfhs_history} for fact sheet indicator availability by round, or {.fn harmonised_indicators} for {.fn compare_indicator}."
+    ))
+  }
+  if (type == "factsheet" && length(missing_by_ind)) {
+    for (ind in names(missing_by_ind)) {
+      hr <- .bv_harmonised_nfhs_rounds(ind)
+      extra <- intersect(hr, missing_by_ind[[ind]])
+      if (length(extra)) {
+        extra_lbl <- .bv_fmt_round_labels(extra)
+        hr_lbl <- .bv_fmt_round_labels(hr)
+        call_str <- .bv_compare_indicator_call(ind, surveys = "nfhs")
+        cli::cli_warn(c(
+          "!" = "{.val {ind}} is not a fact sheet indicator in {.val {extra_lbl}}, so {.fn compare_nfhs} skipped {?that round/those rounds}.",
+          "i" = "{.val {ind}} is available as a harmonised indicator across {.val {hr_lbl}}.",
+          "i" = "Use {.code {call_str}} to estimate it across all available rounds."
+        ))
+      }
+    }
   }
   dplyr::bind_rows(parts)
 }

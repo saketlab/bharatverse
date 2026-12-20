@@ -17,7 +17,7 @@ dy <- 0.75 * h + gap * sqrt(3) / 2
 place <- function(pkg, x, y) {
   svg <- paste(readLines(file.path("..", pkg, "man/figures/logo.svg"), warn = FALSE), collapse = "\n")
   svg <- sub("^<\\?xml[^>]*>\\s*", "", svg)
-  # ids must be different in each logo, because they are now in one document
+  # ids must be unique within the combined document
   svg <- gsub("(id=['\"]|url\\(#|href=['\"]#)", paste0("\\1", pkg, "-"), svg)
   sub("<svg ", sprintf("<svg x='%.1f' y='%.1f' ", x, y), svg, fixed = TRUE)
 }

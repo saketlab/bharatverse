@@ -28,7 +28,7 @@ connect_survey <- function(survey, path = NULL, ...) {
   if (!.bv_installed(spec$package)) {
     .bv_abort(c(
       "x" = "Package {.pkg {spec$package}} is needed for {.val {spec$survey}}.",
-      "i" = "{.code install.packages(\"{spec$package}\", repos = \"https://saketlab.r-universe.dev\")}"
+      "i" = "{.code {(.bv_install_cmd(spec$package))}}"
     ), class = "bharatverse_package_missing")
   }
   path <- path %||% survey_data_path(spec$survey)
@@ -38,6 +38,9 @@ connect_survey <- function(survey, path = NULL, ...) {
     con <- getExportedValue(spec$package, spec$connect)(path, ...)
   }
   attr(con, "bv_survey") <- spec$survey
+  if (grepl("^nfhs[1-5]$", spec$survey) && is.null(attr(con, "nfhs_pkg"))) {
+    attr(con, "nfhs_pkg") <- spec$survey
+  }
   con
 }
 
@@ -120,7 +123,7 @@ survey_table <- function(con, table) {
     return(.bv_audit_row(
       survey, "package_missing", 0L,
       sprintf("Package '%s' is not installed", spec$package),
-      sprintf("install.packages(\"%s\", repos = \"https://saketlab.r-universe.dev\")", spec$package)
+      .bv_install_cmd(spec$package)
     ))
   }
   if (is.na(survey_data_path(survey, must_exist = FALSE))) {

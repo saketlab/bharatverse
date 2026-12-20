@@ -1,4 +1,4 @@
-# Builds one long crosswalk (one row per indicator x survey x round) from:
+# sources of the long crosswalk (one row per indicator x survey x round):
 #   health_crosswalk.csv   indicators across NFHS, LASI and HCES (estimable)
 #   nfhs_lasi_crosswalk.csv NFHS fact sheet indicators and their LASI matches
 #   .BV_NFHS_CROSSWALK / .BV_NFHS_RATES (nfhs.R)  variables and rates across NFHS rounds
@@ -8,7 +8,7 @@
   partial = "with_caveats", conceptual = "conceptual"
 )
 
-# One topic vocabulary across the three crosswalks and the fact sheets
+# one topic vocabulary across the crosswalks and fact sheets
 .BV_TOPICS <- c(
   "Behavioural risk factors" = "Tobacco and alcohol",
   "Older-adult chronic disease" = "Chronic diseases",
@@ -105,6 +105,34 @@
 
 .bv_estimable <- function() .bv_read_extdata("health_crosswalk.csv")$indicator
 
+# surveys compare_indicator() can estimate each indicator on
+.bv_hc_supported_surveys <- function() {
+  h <- .bv_read_extdata("health_crosswalk.csv")
+  stats::setNames(lapply(seq_len(nrow(h)), function(i) {
+    r <- h[i, ]
+    unique(c(
+      if (!is.na(r$nfhs_rounds)) .bv_split(r$nfhs_rounds),
+      if (!is.na(r$lasi_indicator)) "lasi",
+      if (!is.na(r$ics_rounds)) "hces"
+    ))
+  }), h$indicator)
+}
+
+# health_crosswalk ids whose NFHS fact sheet name differs
+.bv_hc_fs_aliases <- function() {
+  h <- .bv_read_extdata("health_crosswalk.csv")
+  out <- character()
+  for (i in seq_len(nrow(h))) {
+    ref <- h$nfhs_indicator[i]
+    if (is.na(ref) || !nzchar(ref)) next
+    alias <- sub("\\s*\\(.*$", "", trimws(ref))
+    if (grepl("^[a-z0-9_]+$", alias) && !identical(alias, h$indicator[i])) {
+      out[[h$indicator[i]]] <- alias
+    }
+  }
+  out
+}
+
 #' Indicators that can be compared across surveys
 #'
 #' The catalogue of harmonised indicators: things measured the same way (or
@@ -120,23 +148,32 @@
 #' different names in different NFHS rounds).
 #'
 #' @param topic Optional topic, such as `"Maternal care"`. See [list_topics()].
-#' @param survey Optional survey ids: keep indicators covered by any of them.
+#' @param survey Optional survey ids: keep indicators covered by any (`match = "any"`)
+#'   or all (`match = "all"`) of them. `"nfhs"` expands to all five NFHS rounds.
 #' @param comparability Optional subset of `c("direct", "with_caveats",
 #'   "conceptual")`.
 #' @param kind `"indicator"` (default), `"variable"` or `"all"`.
+#' @param match How to match multiple `survey` values: `"any"` (default, union)
+#'   keeps indicators present in at least one listed survey; `"all"`
+#'   (intersection) keeps only indicators present in every listed survey.
 #' @return A tibble with one row per indicator: `indicator`, `label`, `topic`,
 #'   `kind`, `comparability`, `surveys` (comma-separated), `n_surveys`,
 #'   `can_estimate` and `note`.
-#' @seealso [crosswalk()] for how each survey measures one indicator.
+#' @seealso [common_indicators()] to intersect across surveys including NFHS
+#'   fact sheet catalogues, [crosswalk()] for how each survey measures one
+#'   indicator.
 #' @export
 #' @examples
 #' harmonised_indicators()
 #' harmonised_indicators(survey = c("lasi", "hces"))
-#' harmonised_indicators(topic = "Household environment", comparability = "direct")
+#' harmonised_indicators(survey = c("nfhs", "lasi"), match = "all")
+#' harmonised_indicators(topic = "Household", comparability = "direct")
 harmonised_indicators <- function(topic = NULL, survey = NULL, comparability = NULL,
-                                  kind = c("indicator", "variable", "all")) {
+                                  kind = c("indicator", "variable", "all"),
+                                  match = c("any", "all")) {
   kind <- match.arg(kind)
-  x <- .bv_crosswalk_filter(.bv_crosswalk_long(), topic, survey, kind)
+  match <- match.arg(match)
+  x <- .bv_crosswalk_filter(.bv_crosswalk_long(), topic, survey, kind, match)
   if (!nrow(x)) {
     return(tibble::tibble(
       indicator = character(), label = character(), topic = character(),
@@ -165,11 +202,187 @@ harmonised_indicators <- function(topic = NULL, survey = NULL, comparability = N
   )]
 }
 
-.bv_crosswalk_filter <- function(x, topic, survey, kind = "all") {
+.bv_crosswalk_filter <- function(x, topic, survey, kind = "all", match = "any") {
   if (kind != "all") x <- x[x$kind == kind, , drop = FALSE]
   if (!is.null(topic)) x <- x[tolower(x$topic) %in% tolower(topic), , drop = FALSE]
-  if (!is.null(survey)) x <- x[x$indicator %in% x$indicator[x$survey %in% .bv_survey_ids(survey)], , drop = FALSE]
+  if (!is.null(survey)) {
+    ids <- .bv_survey_ids(survey)
+    key <- paste(x$indicator, x$kind, sep = "\r")
+    if (identical(match, "all")) {
+      has_all <- tapply(x$survey, key, function(s) all(ids %in% s))
+      keep_keys <- names(has_all)[as.logical(has_all)]
+    } else {
+      keep_keys <- unique(key[x$survey %in% ids])
+    }
+    x <- x[key %in% keep_keys, , drop = FALSE]
+  }
   x
+}
+
+.bv_empty_common_indicators <- function() {
+  tibble::tibble(
+    indicator = character(), label = character(), topic = character(),
+    kind = character(), comparability = character(), surveys = character(),
+    n_surveys = integer(), source = character(), can_estimate = logical(),
+    estimate_with = character(), note = character()
+  )
+}
+
+#' Indicators shared across a set of surveys
+#'
+#' Returns the intersection of indicators available in **every** survey listed
+#' in `surveys`. Combines the built-in harmonised crosswalks (which work
+#' offline without member packages installed) with the per-round NFHS fact
+#' sheet catalogues when all requested surveys are NFHS rounds and their
+#' packages are installed.
+#'
+#' `estimate_with` names the function that can compute the indicator across
+#' every requested survey (`"compare_indicator"`, `"compare_nfhs"`, or `NA`
+#' when microdata must be pulled directly with [connect_survey()],
+#' [pool_nfhs()] or [biomarkers()]).
+#'
+#' @param surveys Two or more survey ids (or `"nfhs"`, which expands to all
+#'   five NFHS rounds). Accepts any alias understood by [list_surveys()].
+#' @param topic Optional topic filter (case-insensitive). See [list_topics()].
+#' @param comparability Optional subset of `c("direct", "with_caveats",
+#'   "conceptual")`.
+#' @param source `"all"` (default) combines harmonised crosswalk indicators
+#'   with shared NFHS fact sheet indicators (deduplicating aliases such as
+#'   `dpt_3` / `penta_or_dpt_3`). Use `"harmonised"` for crosswalk entries
+#'   only, or `"factsheet"` for NFHS fact sheet intersections only.
+#' @param kind `"indicator"` (default), `"variable"` or `"all"`.
+#' @return A tibble with `indicator`, `label`, `topic`, `kind`,
+#'   `comparability`, `surveys`, `n_surveys`, `source`, `can_estimate`,
+#'   `estimate_with` and `note`. If an NFHS round package is not installed,
+#'   the fact sheet intersection is skipped and recorded in [skipped()].
+#' @seealso [harmonised_indicators()], [nfhs_history()], [crosswalk()],
+#'   [compare_indicator()], [compare_nfhs()].
+#' @export
+#' @examples
+#' common_indicators("nfhs")
+#' common_indicators(c("nfhs", "lasi"))
+#' common_indicators(c("nfhs3", "nfhs4", "nfhs5", "lasi"))
+#' common_indicators(c("nfhs", "hces"))
+common_indicators <- function(surveys = "nfhs", topic = NULL, comparability = NULL,
+                              source = c("all", "harmonised", "factsheet"),
+                              kind = c("indicator", "variable", "all")) {
+  source <- match.arg(source)
+  kind <- match.arg(kind)
+  if (!is.null(comparability)) {
+    comparability <- match.arg(comparability, c("direct", "with_caveats", "conceptual"), several.ok = TRUE)
+  }
+  ids <- .bv_survey_ids(surveys)
+  if (length(ids) < 2L) {
+    .bv_abort(c(
+      "x" = "Give at least two surveys to find common indicators (got {.val {ids}}).",
+      "i" = 'Try {.code common_indicators("nfhs")}, {.code common_indicators(c("nfhs5", "lasi"))}, or {.fn list_indicators} for one survey.'
+    ))
+  }
+
+  nfhs_all <- paste0("nfhs", 1:5)
+  only_nfhs <- all(ids %in% nfhs_all)
+  audits <- list()
+
+  # works offline
+  harm <- if (source %in% c("all", "harmonised")) {
+    h <- harmonised_indicators(
+      topic = topic, survey = ids, comparability = comparability,
+      kind = kind, match = "all"
+    )
+    h$source <- rep("harmonised", nrow(h))
+    h
+  } else {
+    NULL
+  }
+
+  fs_common <- character()
+  fs_rows <- NULL
+  if (only_nfhs && kind != "variable") {
+    inst_req <- ids[vapply(ids, .bv_installed, logical(1))]
+    miss_req <- setdiff(ids, inst_req)
+    if (length(miss_req)) {
+      audits <- lapply(miss_req, function(p) {
+        .bv_audit_row(
+          p, "package_missing", 0L,
+          sprintf("Package %s is not installed; NFHS fact sheet intersection skipped.", p),
+          .bv_install_cmd(p)
+        )
+      })
+    } else {
+      inst_all <- nfhs_all[vapply(nfhs_all, .bv_installed, logical(1))]
+      cats <- stats::setNames(
+        lapply(inst_all, function(p) .bv_nfhs_fn(p, "factsheet_indicators")()),
+        inst_all
+      )
+      fs_common <- Reduce(intersect, lapply(ids, function(p) cats[[p]]$name))
+
+      if (source %in% c("all", "factsheet") && length(fs_common)) {
+        drop_names <- character()
+        if (source == "all" && !is.null(harm) && nrow(harm)) {
+          harm_inds <- harm$indicator[harm$kind == "indicator"]
+          aliases <- .bv_hc_fs_aliases()
+          drop_names <- unique(c(harm_inds, unname(aliases[intersect(harm_inds, names(aliases))])))
+        }
+        keep_fs <- setdiff(fs_common, drop_names)
+        if (length(keep_fs)) {
+          latest_pkg <- ids[which.max(.bv_round_num(ids))]
+          meta_tbl <- cats[[latest_pkg]]
+          meta_hit <- meta_tbl[match(keep_fs, meta_tbl$name), , drop = FALSE]
+          present <- lapply(keep_fs, function(nm) {
+            inst_all[vapply(cats, function(d) nm %in% d$name, logical(1))]
+          })
+          fs_rows <- tibble::tibble(
+            indicator = keep_fs,
+            label = meta_hit$label,
+            topic = .bv_topic(meta_hit$topic),
+            kind = "indicator",
+            comparability = "direct",
+            surveys = vapply(present, paste, character(1), collapse = ", "),
+            n_surveys = lengths(present),
+            source = "fact sheet",
+            note = "NFHS fact sheet indicator; inspect round-by-round definitions with nfhs_history()."
+          )
+          if (!is.null(topic)) {
+            fs_rows <- fs_rows[tolower(fs_rows$topic) %in% tolower(topic), , drop = FALSE]
+          }
+          if (!is.null(comparability) && !"direct" %in% comparability) {
+            fs_rows <- fs_rows[0, , drop = FALSE]
+          }
+        }
+      }
+    }
+  }
+
+  out <- dplyr::bind_rows(harm, fs_rows)
+  if (!nrow(out)) {
+    res <- .bv_empty_common_indicators()
+    if (length(audits)) attr(res, "bv_audit") <- dplyr::bind_rows(audits)
+    return(res)
+  }
+
+  # estimable only if every requested survey is
+  hc_sup <- .bv_hc_supported_surveys()
+  out$estimate_with <- vapply(seq_len(nrow(out)), function(i) {
+    if (!identical(out$kind[i], "indicator")) {
+      return(NA_character_)
+    }
+    ind <- out$indicator[i]
+    if (ind %in% names(hc_sup) && all(ids %in% hc_sup[[ind]])) {
+      return("compare_indicator")
+    }
+    if (only_nfhs && (ind %in% .BV_NFHS_RATES$name || ind %in% fs_common)) {
+      return("compare_nfhs")
+    }
+    NA_character_
+  }, character(1))
+  out$can_estimate <- !is.na(out$estimate_with)
+
+  out <- out[order(out$topic, out$indicator, out$kind), c(
+    "indicator", "label", "topic", "kind", "comparability",
+    "surveys", "n_surveys", "source", "can_estimate", "estimate_with", "note"
+  )]
+  if (length(audits)) attr(out, "bv_audit") <- dplyr::bind_rows(audits)
+  out
 }
 
 #' How each survey measures an indicator
@@ -182,31 +395,57 @@ harmonised_indicators <- function(topic = NULL, survey = NULL, comparability = N
 #'   single string that is not an id is searched for (plain text, any case)
 #'   in ids and labels.
 #' @param survey Optional survey ids to keep.
+#' @param fuzzy If `TRUE` and `indicator` is a single search string, match
+#'   indicators using fuzzy string similarity instead of exact substring
+#'   matching. Adds a `similarity` column sorted from highest to lowest.
+#' @param fuzzy_threshold Minimum similarity score to keep when `fuzzy = TRUE`
+#'   (between 0 and 1, default `0.75`).
 #' @return A tibble: `indicator`, `label`, `topic`, `kind`, `comparability`,
-#'   `survey`, `round`, `measured_as` and `note`.
+#'   `survey`, `round`, `measured_as` and `note` (plus `similarity` when
+#'   `fuzzy = TRUE`).
 #' @export
 #' @examples
 #' crosswalk("electricity")
 #' crosswalk("hypertension")
+#' crosswalk("anemia", fuzzy = TRUE)
 #' crosswalk(survey = "lasi")
-crosswalk <- function(indicator = NULL, survey = NULL) {
+crosswalk <- function(indicator = NULL, survey = NULL, fuzzy = FALSE, fuzzy_threshold = 0.75) {
+  .bv_check_fuzzy(fuzzy, fuzzy_threshold)
   x <- .bv_crosswalk_long()
   if (!is.null(indicator)) {
     if (length(indicator) == 1L && !indicator %in% x$indicator) {
-      key <- tolower(indicator)
-      hit <- grepl(key, tolower(x$indicator), fixed = TRUE) | grepl(key, tolower(x$label), fixed = TRUE)
-      if (!any(hit)) {
-        .bv_abort(c(
-          "x" = "No harmonised indicator matches {.val {indicator}}.",
-          "i" = "See {.fn harmonised_indicators} or {.fn find_indicator}."
-        ))
+      if (isTRUE(fuzzy)) {
+        sim <- .bv_fuzzy_score(indicator, x$indicator, x$label, x$topic)
+        best <- tapply(sim, x$indicator, max)
+        matched <- names(best)[best >= fuzzy_threshold]
+        if (!length(matched)) {
+          .bv_abort(c(
+            "x" = "No harmonised indicator matches {.val {indicator}} at {.arg fuzzy_threshold} = {fuzzy_threshold}.",
+            "i" = "Lower {.arg fuzzy_threshold} or see {.fn harmonised_indicators} or {.fn find_indicator}."
+          ))
+        }
+        x <- x[x$indicator %in% matched, , drop = FALSE]
+        x$similarity <- unname(as.numeric(best[x$indicator]))
+        x <- x[order(-x$similarity, x$indicator, match(x$survey, .BV_SURVEYS$survey), x$round), , drop = FALSE]
+      } else {
+        key <- tolower(indicator)
+        hit <- grepl(key, tolower(x$indicator), fixed = TRUE) | grepl(key, tolower(x$label), fixed = TRUE)
+        if (!any(hit)) {
+          .bv_abort(c(
+            "x" = "No harmonised indicator matches {.val {indicator}}.",
+            "i" = "Try {.code fuzzy = TRUE}, or see {.fn harmonised_indicators} or {.fn find_indicator}."
+          ))
+        }
+        x <- x[x$indicator %in% x$indicator[hit], , drop = FALSE]
       }
-      x <- x[x$indicator %in% x$indicator[hit], , drop = FALSE]
     } else {
       bad <- setdiff(indicator, x$indicator)
       if (length(bad)) .bv_abort("Unknown indicator{?s}: {.val {bad}}. See {.fn harmonised_indicators}.")
       x <- x[x$indicator %in% indicator, , drop = FALSE]
+      if (isTRUE(fuzzy)) x$similarity <- rep(1.0, nrow(x))
     }
+  } else if (isTRUE(fuzzy)) {
+    x$similarity <- rep(1.0, nrow(x))
   }
   if (!is.null(survey)) x <- x[x$survey %in% .bv_survey_ids(survey), , drop = FALSE]
   x

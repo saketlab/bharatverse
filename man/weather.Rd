@@ -4,17 +4,35 @@
 \alias{weather}
 \title{Monthly rainfall and temperature for each state}
 \usage{
-weather(state, years, variable = c("rainfall", "tmax", "tmin"))
+weather(
+  state = NULL,
+  years,
+  variable = c("rainfall", "tmax", "tmin"),
+  by = "state",
+  daily = FALSE
+)
 }
 \arguments{
-\item{state}{State names (any spelling).}
+\item{state}{State names (any spelling). \code{NULL} means every state.
+Must be \code{NULL} when \code{by} is an sf object.}
 
 \item{years}{Years, such as \code{2015:2020}.}
 
 \item{variable}{One or more of \code{"rainfall"}, \code{"tmax"}, \code{"tmin"}.}
+
+\item{by}{\code{"state"}, \code{"district"} (current LGD districts, from
+\code{\link[varunayan:load_india_boundaries]{varunayan::load_india_boundaries()}}) or an sf data frame of polygons,
+such as a survey's own district boundaries. Its non-geometry columns
+identify each polygon in the result.}
+
+\item{daily}{\code{TRUE} for one row per day instead of per month.}
 }
 \value{
-A tibble: \code{state}, \code{year}, \code{month}, \code{variable}, \code{value}, \code{unit}.
+A tibble: the place columns (\code{state}; \code{state}, \code{district},
+\code{district_code}; or your polygons' columns), then \code{year}, \code{month}
+(and \code{date} when \code{daily = TRUE}), \code{variable}, \code{value}, \code{unit}. Monthly
+rainfall is the month's total; monthly temperature is the mean of the
+daily values.
 }
 \description{
 Averages the India Meteorological Department's gridded daily data over each
@@ -23,13 +41,16 @@ are monthly means of the daily maximum or minimum (degrees C). Downloads on
 demand through \pkg{varunayan} and caches the grids.
 }
 \details{
-IMD temperature is on a 1-degree grid, so the smallest UTs (such as
-Chandigarh or Lakshadweep) may have no temperature cells; they are
-skipped and listed by \code{\link[=skipped]{skipped()}}.
+IMD temperature is on a 1-degree grid and rainfall on a 0.25-degree grid.
+For each variable and year, the all-India IMD grid is read once and averaged
+over the grid cells inside each polygon. A polygon with no cell inside it
+(such as Delhi, Goa, Chandigarh or small districts) gets the nearest cell, so
+every state, UT and district is covered.
 }
 \examples{
 \dontrun{
 weather("Kerala", 2019, c("rainfall", "tmax"))
+weather("Kerala", 2019, "tmax", by = "district", daily = TRUE)
 }
 }
 \seealso{

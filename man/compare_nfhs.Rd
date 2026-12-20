@@ -38,10 +38,21 @@ result columns of each round.
 Runs \code{nfhsX_factsheet()}, \code{nfhsX_fertility()} or \code{nfhsX_child_mortality()}
 on each connection and stacks the results.
 }
+\details{
+\code{compare_nfhs()} computes each round's own fact sheet indicators. For
+harmonised indicators from \code{\link[=harmonised_indicators]{harmonised_indicators()}} (shown with
+\code{source == "harmonised"} in \code{\link[=find_indicator]{find_indicator()}}), use \code{\link[=compare_indicator]{compare_indicator()}},
+which computes directly from microdata across rounds even when an indicator
+is not in a round's fact sheet catalogue.
+}
 \examples{
 \dontrun{
 cons <- connect_nfhs()
 compare_nfhs(cons, indicators = c("stunting", "institutional_births"))
 disconnect_nfhs(cons)
 }
+}
+\seealso{
+\code{\link[=compare_indicator]{compare_indicator()}} for harmonised indicators across NFHS and
+other surveys, \code{\link[=nfhs_history]{nfhs_history()}} for fact sheet definitions by round.
 }

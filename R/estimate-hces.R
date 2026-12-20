@@ -29,7 +29,6 @@
   suppressWarnings(standardise_state(raw))
 }
 
-# MPCE and household monthly expenditure by state and residence
 .bv_hces_mpce_table <- function(con, round, by) {
   sc <- .BV_HCES_SCHEMAS[[round]]
   tabs <- DBI::dbListTables(con)
@@ -258,7 +257,7 @@
       audit = .bv_audit_row(
         "hces", "package_missing", 0L,
         "Package 'consumptionsurveyindia' is not installed",
-        "pak::pak(\"saketlab/consumptionsurveyindia\")"
+        .bv_install_cmd("consumptionsurveyindia")
       )
     ))
   }

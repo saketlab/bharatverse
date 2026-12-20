@@ -14,7 +14,7 @@
       audit = .bv_audit_row(
         "lasi", "package_missing", 0L,
         "Package 'lasi' is not installed",
-        "pak::pak(\"saketlab/lasi\")"
+        .bv_install_cmd("lasi")
       )
     ))
   }

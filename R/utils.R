@@ -8,7 +8,6 @@
   gsub("([.\\^$*+?()\\[\\]{}|])", "\\\\\\1", x, perl = TRUE)
 }
 
-# One row of the "what happened per survey" table attached to multi-survey results
 .bv_audit_row <- function(survey, status, n_rows = 0L, detail = NA_character_, fix = NA_character_) {
   tibble::tibble(
     survey = survey, status = status, n_rows = as.integer(n_rows),

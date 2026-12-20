@@ -228,7 +228,7 @@
       audits[[pkg]] <- .bv_audit_row(
         pkg, "package_missing", 0L,
         sprintf("Package '%s' is not installed", pkg),
-        sprintf("pak::pak(\"saketlab/%s\")", pkg)
+        .bv_install_cmd(pkg)
       )
       next
     }
