@@ -1,4 +1,4 @@
-# bharatverse
+# bharatverse <img src="man/figures/logo.png" align="right" height="139" alt="bharatverse logo" />
 
 bharatverse is an ecossytem of packages but combined into one to find, compare and combine unit-level data from Indian household
 surveys.
